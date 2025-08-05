@@ -187,6 +187,7 @@ export const commentIsEmpty = new BooleanContext("commentIsEmpty");
 export const inMultiDiffEditor = activeEditor.equals("multiDiffEditor");
 
 export const fileScheme = resourceScheme.equals("file");
+export const remoteScheme = resourceScheme.equals("vscode-remote");
 
 export type CommentThread = ValueOf<typeof CommentThread>;
 
