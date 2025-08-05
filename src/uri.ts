@@ -19,4 +19,8 @@ export namespace URI {
   export function equals(uri: Uri, other: Uri) {
     return uri.toString() === other.toString();
   }
+
+  export function compare(uri: Uri, other: Uri) {
+    return uri.toString().localeCompare(other.toString());
+  }
 }
