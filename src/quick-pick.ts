@@ -4,7 +4,7 @@ import type { QuickInputButton, QuickPick, QuickPickItem, QuickPickItemButtonEve
 import { Disposable, type Location, QuickPickItemKind, ThemeIcon, window, workspace } from "vscode";
 import { DisposableCollection } from "./disposable";
 import { listen } from "./error-handling";
-import { compareLocation } from "./position";
+import { locationCompare } from "./location";
 import { URI } from "./uri";
 import { getActiveTextEditor, showTextDocument } from "./window";
 
@@ -430,7 +430,7 @@ export class QuickPickLocations<T> extends QuickPickWrapper<T, QuickPickLocation
     this.items = items; // will store locations
 
     const rawItems = [...this.qp.items] as Array<QuickPickLocation<T>>;
-    rawItems.sort((a, b) => compareLocation(a.location, b.location));
+    rawItems.sort((a, b) => locationCompare(a.location, b.location));
 
     const groups = arrayGroup(rawItems, (a, b) => URI.equals(a.location.uri, b.location.uri));
     const separated: Array<QuickPickLocation<T> | QuickPickSeparator> = [];
