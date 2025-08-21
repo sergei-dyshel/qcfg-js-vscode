@@ -1,4 +1,4 @@
-import { arrayClear, arrayRemove } from "@sergei-dyshel/typescript/array";
+import { arrayRemove } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
 import lodash from "lodash";
 import { Message } from "./namespaces/message";
@@ -159,7 +159,7 @@ export class PersistentInputHistoryQuickPick extends PersistentStringQuickPick {
   private async onDidTriggerClearAll() {
     const confirmed = await Message.askModal("warn", "Clear all items?", "No", "Yes");
     if (confirmed !== "Yes") return;
-    arrayClear(this.origItems);
+    this.origItems.length = 0;
     this.onDidChangeValueImpl(this.qp.value);
   }
 

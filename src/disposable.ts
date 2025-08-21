@@ -1,4 +1,4 @@
-import { arrayClear, arrayRemove } from "@sergei-dyshel/typescript/array";
+import { arrayRemove } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
 import { Disposable } from "vscode";
 
@@ -37,7 +37,7 @@ export class DisposableCollection implements DisposableLike {
 
   dispose() {
     Disposable.from(...this.disposables).dispose();
-    arrayClear(this.disposables);
+    this.disposables.length = 0;
   }
 }
 
