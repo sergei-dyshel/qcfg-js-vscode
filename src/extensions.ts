@@ -80,7 +80,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
   private checkRunning = false;
 
   private constructor(readonly extension: Extension<any>) {
-    this.watcher = new FileWatcher(undefined /* paths */, { ignoreInitial: true, depth: 2 });
+    this.watcher = new FileWatcher(undefined /* paths */, { ignoreInitial: true, depth: 1 });
   }
 
   static async register(extension?: Extension<any>) {
