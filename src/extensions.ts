@@ -1,5 +1,5 @@
 import type { PackageJson } from "@sergei-dyshel/node";
-import { exists, FileWatcher } from "@sergei-dyshel/node/filesystem";
+import { exists, PathWatcher } from "@sergei-dyshel/node/filesystem";
 import { ModuleLogger } from "@sergei-dyshel/node/logging";
 import { escapeRegExp, type DisposableLike } from "@sergei-dyshel/typescript";
 import {
@@ -8,6 +8,7 @@ import {
   mapAsync,
   mapSomeAsync,
 } from "@sergei-dyshel/typescript/array";
+import type * as fs from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
@@ -75,35 +76,43 @@ export namespace Extensions {
 export class ExtensionUpdateChecker implements DisposableLike {
   private GRACE_TIME_MS = 1000;
   private timeout?: NodeJS.Timeout;
-  private watcher: FileWatcher;
+  private watchers: PathWatcher[] = [];
   private lastUpdateTime!: Date;
   private checkRunning = false;
+  private extension: Extension<any>;
 
-  private constructor(readonly extension: Extension<any>) {
-    this.watcher = new FileWatcher(undefined /* paths */, { ignoreInitial: true, depth: 1 });
+  private static checker: ExtensionUpdateChecker;
+
+  private constructor() {
+    this.extension = ExtensionContext.get().extension;
   }
 
-  static async register(extension?: Extension<any>) {
-    if (!extension) extension = ExtensionContext.get().extension;
-    const self = new ExtensionUpdateChecker(extension);
-    self.watcher.add(Extensions.listRoots());
-    self.watcher.onAny((event, path) => {
-      // filter out non-interesting updates
-      if (event !== "change" && event !== "add") return;
+  private async watch() {
+    for (const root of Extensions.listRoots()) {
+      this.watchers.push(
+        new PathWatcher(root, this.callback.bind(this), { persistent: false, recursive: true }),
+      );
+      logger.debug(`Detected extensions root: ${root}`);
+    }
+    this.lastUpdateTime = (await parseExtensionDir(this.extension.extensionPath))!.time;
+    ExtensionContext.get().subscriptions.push(this);
+    logger.info(`Watching extension updates for ${this.extension.id}`);
+  }
 
-      logger.debug(`Detected path ${event}: ${path}`);
+  private callback(event: fs.WatchEventType, path: string | null) {
+    const regexp = new RegExp(`${escapeRegExp(this.extension.id)}-\\d+\\.\\d+\\.\\d+`, "i");
+    if (path && !path.match(regexp)) return;
 
-      const regexp = new RegExp(`${escapeRegExp(extension.id)}-\\d+\\.\\d+\\.\\d+`, "i");
-      if (!path.match(regexp)) return;
+    logger.debug(`Detected path ${event}: ${path}`);
+    if (this.timeout) clearTimeout(this.timeout);
+    this.timeout = setTimeout(() => {
+      void this.check();
+    }, this.GRACE_TIME_MS);
+  }
 
-      if (self.timeout) clearTimeout(self.timeout);
-      self.timeout = setTimeout(() => {
-        void self.check();
-      }, self.GRACE_TIME_MS);
-    });
-    self.lastUpdateTime = (await parseExtensionDir(extension.extensionPath))!.time;
-    ExtensionContext.get().subscriptions.push(self);
-    logger.info(`Watching extension updates for ${self.extension.id}`);
+  static async register() {
+    this.checker = new ExtensionUpdateChecker();
+    await this.checker.watch();
   }
 
   private async check() {
@@ -142,7 +151,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
 
   dispose() {
     if (this.timeout) clearTimeout(this.timeout);
-    this.watcher.dispose();
+    this.watchers.forEach((w) => w.dispose());
   }
 }
 
