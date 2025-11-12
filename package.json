@@ -4,8 +4,10 @@
   "description": "Personal library for VScode extensions",
   "main": "src/index.ts",
   "enabledApiProposals": [
+    "extensionsAny",
     "quickPickSortByLabel",
-    "resolvers"
+    "resolvers",
+    "tabInputMultiDiff"
   ],
   "exports": {
     ".": "./src/index.ts",
