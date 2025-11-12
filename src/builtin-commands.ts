@@ -4,6 +4,7 @@ import {
   commands,
   Uri,
   type FormattingOptions,
+  type Range,
   type TextDocumentShowOptions,
   type TextEdit,
   type ViewColumn,
@@ -40,17 +41,45 @@ export async function executeFormatDocumentProvider(
 }
 
 export interface MultiDiffEditorResource {
-  resource: Uri;
-  original?: Uri;
-  modified?: Uri;
+  /**
+   * The left hand side text editor to open inside a diff editor.
+   */
+  originalUri: Uri;
+
+  /**
+   * The right hand side text editor to open inside a diff editor.
+   */
+  modifiedUri: Uri;
+}
+
+export interface MultiDiffEditorOptions {
+  /**
+   * A unique identifier of this multi diff editor input. If a second multi diff editor with the
+   * same uri is opened, the existing one is revealed instead (even if the resources list is
+   * different!).
+   */
+  multiDiffSourceUri?: Uri;
+
+  /**
+   * The list of resources to compare. If not set, the resources are dynamically derived from the
+   * {@link MultiDiffEditorOptions.multiDiffSourceUri}.
+   */
+  resources?: MultiDiffEditorResource[];
+  reveal?: {
+    /**
+     * Must be one of resources.
+     */
+    modifiedUri: Uri;
+
+    range?: Range;
+  };
 }
 
 export function openMultiDiffEditor(
   title: string,
-  resources: MultiDiffEditorResource[],
+  options: MultiDiffEditorOptions,
 ): Thenable<void> {
-  const resourceTuples = resources.map((r) => [r.resource, r.original, r.modified]);
-  return commands.executeCommand("vscode.changes", title, resourceTuples);
+  return commands.executeCommand("_workbench.openMultiDiffEditor", { ...options, title });
 }
 
 export function restartExtensionHost() {
