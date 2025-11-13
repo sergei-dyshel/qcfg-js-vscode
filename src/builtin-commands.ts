@@ -121,3 +121,27 @@ export async function openFolder(
   const uri = typeof path === "string" ? Uri.file(path) : path;
   return commands.executeCommand("vscode.openFolder", uri, newWindow);
 }
+
+/**
+ * Arguments for "Find in files" command
+ *
+ * Source: grep vscode source for IFindInFilesArgs
+ */
+export interface FindInFilesArgs {
+  query?: string;
+  replace?: string;
+  preserveCase?: boolean;
+  triggerSearch?: boolean;
+  filesToInclude?: string;
+  filesToExclude?: string;
+  isRegex?: boolean;
+  isCaseSensitive?: boolean;
+  matchWholeWord?: boolean;
+  useExcludeSettingsAndIgnoreFiles?: boolean;
+  onlyOpenEditors?: boolean;
+  showIncludesExcludes?: boolean;
+}
+
+export async function findInFiles(args?: FindInFilesArgs) {
+  await commands.executeCommand("workbench.action.findInFiles", args);
+}
