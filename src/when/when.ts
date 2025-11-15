@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { ValueOf } from "@sergei-dyshel/typescript/types";
 import { setContext, type ContextValue } from "../builtin-commands";
@@ -37,6 +38,15 @@ export class StringContext extends Context {
   }
   match(other: string) {
     return Binary.match(this, other);
+  }
+  startsWith(other: string) {
+    return this.match(`^${escapeRegExp(other)}`);
+  }
+}
+
+export class UriContext extends StringContext {
+  hasScheme(scheme: string) {
+    return this.startsWith(scheme + ":");
   }
 }
 
@@ -184,10 +194,13 @@ export const view = new StringContext("view");
 export const viewItem = new StringContext("viewItem");
 export const comment = new FlagsContext<Comment>("comment");
 export const commentIsEmpty = new BooleanContext("commentIsEmpty");
+export const diffEditorOriginalUri = new UriContext("diffEditorOriginalUri");
+export const diffEditorModifiedUri = new UriContext("diffEditorModifiedUri");
+
 export const inMultiDiffEditor = activeEditor.equals("multiDiffEditor");
 
-export const fileScheme = resourceScheme.equals("file");
-export const remoteScheme = resourceScheme.equals("vscode-remote");
+export const fileResourceScheme = resourceScheme.equals("file");
+export const remoteResourceScheme = resourceScheme.equals("vscode-remote");
 
 export type CommentThread = ValueOf<typeof CommentThread>;
 

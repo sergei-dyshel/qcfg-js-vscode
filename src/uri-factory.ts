@@ -35,7 +35,7 @@ export class UriFactory<T extends zod.ZodTypeAny> {
     return this.querySchema.parse(JSON.parse(uri.query)) as zod.infer<T>;
   }
 
-  get whenScheme() {
+  get whenResourceScheme() {
     return When.resourceScheme.equals(this.scheme);
   }
 

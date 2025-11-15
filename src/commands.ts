@@ -42,8 +42,18 @@ export const Menu = {
 } as const;
 
 export interface MenuCommand {
+  /**
+   * Group menu command together
+   *
+   * See https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for more
+   * details on group names and sorting
+   */
   group?: string;
+
+  /** When show command in the menu */
   when?: When.Clause;
+
+  // IMPROVE: allow adding submenus (grep vscode/menuExtensionPoints.ts for `submenu`)
 }
 
 export interface BaseCommand {
@@ -53,11 +63,37 @@ export interface BaseCommand {
 }
 
 interface Command extends BaseCommand {
+  /**
+   * Category string by which the command is grouped in the UI.
+   *
+   * Prepended to title for command pallete but not in menus.
+   *
+   * See https://code.visualstudio.com/api/references/contribution-points#contributes.commands for
+   * details.
+   */
   category?: string;
+
+  /**
+   * When to show command as **enabled** in menu and allow it to be executed with keybinding
+   *
+   * See https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for
+   * explanation of difference between `enablement` and `when`.
+   */
   enablement?: When.Clause;
+
+  /**
+   * When to show command in the Command Palette.
+   *
+   * By default all commands are shown. Use something like {@link When.False} to hide.
+   *
+   * REFACTOR: use `null` as shortcut for When.False
+   */
   commandPallete?: When.Clause;
-  callback: AnyFunction;
+
+  /** Menu contexts to show the command */
   menus?: Partial<Record<Menu, MenuCommand>>;
+
+  callback: AnyFunction;
 }
 
 /** @param group */
