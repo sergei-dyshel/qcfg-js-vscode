@@ -41,6 +41,8 @@ export async function runInTerminal(
     typeof cmd === "string"
       ? new ShellExecution(cmd, { cwd: options.cwd, env: options.env })
       : new ProcessExecution(cmd[0], cmd.slice(1), { cwd: options.cwd, env: options.env });
+
+  // REFACTOR: remove CRUX-specific code
   const task = new Task({ type: "crux" }, TaskScope.Workspace, options.name, "crux", execution);
   task.presentationOptions.clear = options.clear;
   task.presentationOptions.focus = options.focus;

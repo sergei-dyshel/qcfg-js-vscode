@@ -1,14 +1,20 @@
 /** @file Special vscode commands defined as functions. */
 
+import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import {
   commands,
+  TabInputTextMultiDiff,
   Uri,
+  window,
   type FormattingOptions,
   type Range,
   type TextDocumentShowOptions,
   type TextEdit,
   type ViewColumn,
 } from "vscode";
+import { rangeToIRange } from "./location";
+import { URI } from "./uri";
+import { getActiveTextEditor } from "./window";
 
 export type ContextValue = null | number | string | boolean | string[] | Record<string, any>;
 
@@ -52,6 +58,15 @@ export interface MultiDiffEditorResource {
   modifiedUri: Uri;
 }
 
+export interface MultiDiffEditorRevealOptions {
+  /**
+   * Must be one of resources.
+   */
+  modifiedUri: Uri;
+
+  range?: Range;
+}
+
 export interface MultiDiffEditorOptions {
   /**
    * A unique identifier of this multi diff editor input. If a second multi diff editor with the
@@ -65,21 +80,55 @@ export interface MultiDiffEditorOptions {
    * {@link MultiDiffEditorOptions.multiDiffSourceUri}.
    */
   resources?: MultiDiffEditorResource[];
-  reveal?: {
-    /**
-     * Must be one of resources.
-     */
-    modifiedUri: Uri;
 
-    range?: Range;
-  };
+  /** Reveal specific range in of the files */
+  reveal?: MultiDiffEditorRevealOptions;
 }
 
-export function openMultiDiffEditor(
+export async function openMultiDiffEditor(
   title: string,
   options: MultiDiffEditorOptions,
-): Thenable<void> {
-  return commands.executeCommand("_workbench.openMultiDiffEditor", { ...options, title });
+): Promise<void> {
+  const reveal = options.reveal;
+
+  // verify that revealed URI is one of diff resources
+  // vscode does this check itself but we better catch it early
+  if (reveal) {
+    assertNotNull(options.resources);
+    const resourceToReveal = options.resources.find((resource) =>
+      URI.equals(resource.modifiedUri, reveal.modifiedUri),
+    );
+    assertNotNull(
+      resourceToReveal,
+      "reveal URI in multi-file diff editor command must be one of resources'",
+    );
+  }
+
+  await commands.executeCommand("_workbench.openMultiDiffEditor", {
+    ...options,
+    title,
+    reveal: reveal
+      ? {
+          ...reveal,
+          // command accetps only serializable range
+          range: reveal.range ? rangeToIRange(reveal.range) : undefined,
+        }
+      : undefined,
+  });
+  assert(
+    window.tabGroups.activeTabGroup.activeTab?.input instanceof TabInputTextMultiDiff,
+    "Expected current tab to be multi-diff editor after running _workbench.openMultiDiffEditor",
+  );
+
+  // vscode doesn't reveal specific range reliably so we need to adjust manually
+  if (reveal?.range) {
+    const editor = getActiveTextEditor();
+    assert(
+      URI.equals(editor.document.uri, reveal.modifiedUri),
+      "Expected active editor to be modified resource of multi-diff editor",
+    );
+    editor.revealRange(reveal.range);
+  }
 }
 
 export function restartExtensionHost() {

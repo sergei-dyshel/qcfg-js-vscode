@@ -1,7 +1,7 @@
 import { defaultCompare } from "@sergei-dyshel/typescript/array";
 import {
   Location,
-  type Position,
+  Position,
   Range,
   Selection,
   type TextEditor,
@@ -10,6 +10,10 @@ import {
 } from "vscode";
 import { URI } from "./uri";
 
+//
+// Position
+//
+
 export function positionOffset(pos: Position, offset: { line?: number; character?: number }) {
   return pos.with(pos.line + (offset.line ?? 0), pos.character + (offset.character ?? 0));
 }
@@ -17,13 +21,49 @@ export function positionOffset(pos: Position, offset: { line?: number; character
 export function positionAsRange(pos: Position) {
   return new Range(pos, pos);
 }
-
 export function positionCompare(pos1: Position, pos2: Position): number {
   return defaultCompare(pos1.line, pos2.line) || defaultCompare(pos1.character, pos2.character);
 }
 
 export function positionToString(position: Position) {
   return `${position.line + 1}:${position.character + 1}`;
+}
+
+//
+// Range
+//
+
+/**
+ * A range in the editor. This interface is suitable for serialization.
+ *
+ * Taken from vscode sources. Used in some commands
+ */
+export interface IRange {
+  /**
+   * Line number on which the range starts (starts at 1).
+   */
+  readonly startLineNumber: number;
+  /**
+   * Column on which the range starts in line `startLineNumber` (starts at 1).
+   */
+  readonly startColumn: number;
+  /**
+   * Line number on which the range ends.
+   */
+  readonly endLineNumber: number;
+  /**
+   * Column on which the range ends in line `endLineNumber`.
+   */
+  readonly endColumn: number;
+}
+
+export function rangeToIRange(range: Range): IRange {
+  return {
+    startLineNumber: range.start.line + 1,
+    startColumn: range.start.character + 1,
+    endLineNumber: range.end.line + 1,
+    endColumn: range.end.character + 1,
+  };
 }
 
 export function rangeAsSelection(range: Range, reverse = false) {
@@ -34,6 +74,11 @@ export function rangeAsSelection(range: Range, reverse = false) {
 
 export function rangeStrictlyContains(range: Range, that: Range) {
   return range.contains(that) && !range.isEqual(that);
+}
+
+/** Range corresponding to zero-based line numbers */
+export function lineRange(startLine: number, endLine?: number) {
+  return new Range(new Position(startLine, 0), new Position(endLine ?? startLine + 1, 0));
 }
 
 export function rangeIsLinewise(range: Range) {
@@ -64,6 +109,10 @@ export function rangeFromPosition(position: Position) {
 export function rangeCompare(range1: Range, range2: Range): number {
   return positionCompare(range1.start, range2.start) || positionCompare(range1.end, range2.end);
 }
+
+//
+// Location
+//
 
 export function locationCompare(loc1: Location, loc2: Location): number {
   return defaultCompare(loc1.uri.fsPath, loc2.uri.fsPath) || rangeCompare(loc1.range, loc2.range);
