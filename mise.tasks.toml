@@ -1,0 +1,70 @@
+#:schema https://mise.jdx.dev/schema/mise-task.json
+
+[semver-latest]
+description = "Get latest semver from git tags"
+hide = true
+quiet = true
+run = '''
+    #!/usr/bin/env bash
+    ver=$(git tag --list "v*" | sort -V | tail -1)
+    echo -n ${ver:1}
+'''
+
+[semver-next]
+description = "Calculate semver for next release"
+hide = true
+quiet = true
+run = '''
+    #!/usr/bin/env bash
+    set -e
+    ver=$(mise run semver-latest)
+    echo -n $(semver $ver --increment patch)
+'''
+
+[vscode-package]
+description = "Package extension to vsix file with given version"
+usage = "arg <ver>"
+run = "vsce package --no-dependencies --no-git-tag-version --no-update-package-json ${usage_ver}"
+
+[vscode-package-next]
+description = "Package extension with next version"
+run = '''
+    #!/usr/bin/env bash
+    set -e
+    ver=$(mise run semver-next)
+    just vscode-package $ver
+    git tag v$ver
+'''
+
+[vscode-install]
+description = "Install previously built extension with given version"
+usage = "arg <ver>"
+run = '''${QCFG_JS_VSCODE_INSTALL_EXTENSION:-code --force --install-extension} $(jq -r "(.name) + \"-${usage_ver}\"" package.json).vsix'''
+
+[vscode-install-latest]
+description = "Install latest built version of extension"
+run = "mise run vscode-install $(mise run semver-latest)"
+
+[vscode-package-and-install-next]
+description = 'Build next version and install it'
+run = [
+  { task = "vscode-package-next" },
+  { task = "vscode-install-latest" },
+]
+
+[vscode-package-dev]
+hide = true
+description = 'Build development version of the extension'
+run = { task = "vscode-package 0.0.0-dev" }
+
+[vscode-install-dev]
+hide = true
+description = 'Install development version of the extension'
+run = { task = "vscode-install 0.0.0-dev" }
+
+[vscode-package-and-install-dev]
+description = 'Build and install development version'
+run = [
+  { task = "vscode-package-dev" },
+  { task = "vscode-install-dev" },
+]
