@@ -68,3 +68,7 @@ run = [
   { task = "vscode-package-dev" },
   { task = "vscode-install-dev" },
 ]
+
+[dts]
+description = 'Update proposed APIs'
+run = 'npx @vscode/dts dev'

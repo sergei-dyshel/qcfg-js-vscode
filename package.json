@@ -47,7 +47,8 @@
     "@sergei-dyshel/eslint-config": "*",
     "@sergei-dyshel/prettier-config": "*",
     "@types/node": "^20.8.1",
-    "@types/vscode": "1.90.0",
+    "@types/vscode": "1.105.0",
+    "@vscode/dts": "^0.4.1",
     "semver": "^7.7.1"
   }
 }
