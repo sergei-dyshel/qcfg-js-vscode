@@ -26,6 +26,18 @@ export const METADATA = Symbol("qcfg-js-vscode/commands/metadata");
 
 type Menu = ValueOf<typeof Menu>;
 
+let globalCategory: string | undefined;
+
+/**
+ * Set default value for {@link Command.category}
+ *
+ * Must run before {@link generatePackageJson}.
+ */
+export function setCategory(category: string) {
+  assert(!globalCategory, "Must set global category only once");
+  globalCategory = category;
+}
+
 /**
  * Contribute menu item for various menus
  *
@@ -105,7 +117,8 @@ interface Command extends BaseCommand {
   /**
    * Category string by which the command is grouped in the UI.
    *
-   * Prepended to title for command pallete but not in menus.
+   * Prepended to title for command pallete but not in menus. Overrides global category set with
+   * {@link setCategory}.
    *
    * See https://code.visualstudio.com/api/references/contribution-points#contributes.commands for
    * details.
@@ -121,10 +134,10 @@ interface Command extends BaseCommand {
   enablement?: When.Clause;
 
   /**
-   * When to show command in the Command Palette.
+   * When to show command in the Command Pallete.
    *
-   * By default all commands are shown. Use something like {@link When.False} or just `false` to
-   * unconditionally hide.
+   * By default all non-view commands are shown and view commands are hidden. Use `true/false` to
+   * force showing or hidding command.
    */
   commandPallete?: When.Clause | boolean;
 
@@ -134,6 +147,7 @@ interface Command extends BaseCommand {
   callback: AnyFunction;
 }
 
+// REFACTOR: remove this and instead store counter inside class
 export function OrderedGroup(group = "") {
   let cnt = 0;
   return () => `${group}@${cnt++}`;
@@ -184,6 +198,9 @@ export class Metadata extends Dataclass {
 
   /** Add this clause to `when` of all commands defined by the class. */
   when?: When.Clause;
+
+  /** Default {@link Command.commandPallete} value for all commands in class. */
+  commandPallete?: When.Clause | boolean;
 
   /**
    * ID specific to particuliar type of tree view item.
@@ -436,7 +453,7 @@ export class View extends Basic {
     const when = When.and(When.view.equals(metadata.getViewId()), command.when ?? When.True);
     return {
       ...command,
-      commandPallete: command.commandPallete ?? false,
+      commandPallete: command.commandPallete ?? metadata.commandPallete ?? false,
       menus: {
         [Menu.VIEW_TITLE]: {
           group: addGroupOrder(group, counter),
@@ -464,12 +481,16 @@ export function register() {
   );
 }
 
+/**
+ * Generate contribute `contributes.commands` and `contributes.menus` section of package.json
+ * manifest
+ *
+ * All configuration (e.g. {@link setCategory} must happen before it's called.
+ */
 export function generatePackageJson() {
   allCommands.sort((c1, c2) => defaultCompare(c1.command, c2.command));
   const commands = allCommands.map((command) => ({
-    category:
-      command.category ??
-      (command.commandPallete && !When.isFalse(command.commandPallete) ? "CRUX" : undefined),
+    category: command.category ?? globalCategory,
     ...pick(command, "command", "title"),
     enablement: command.enablement ? command.enablement.toString() : undefined,
     icon: command.icon
