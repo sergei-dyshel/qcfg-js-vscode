@@ -4,19 +4,19 @@ import type { ValueOf } from "@sergei-dyshel/typescript/types";
 import { setContext, type ContextValue } from "../builtin-commands";
 
 export interface Operand {
-  string: () => string;
+  toString: () => string;
 }
 
 class Literal<T extends number | string> implements Operand {
   constructor(readonly value: T) {}
-  string() {
+  toString() {
     return String(this.value);
   }
 }
 
 class Context implements Operand {
   constructor(readonly key: string) {}
-  string() {
+  toString() {
     return this.key;
   }
 }
@@ -74,7 +74,7 @@ export abstract class Clause {
     assert(priority < MAX_PRIORITY);
   }
 
-  string(outerPriority = MAX_PRIORITY) {
+  toString(outerPriority = MAX_PRIORITY) {
     if (outerPriority < this.priority) return `(${this.stringImpl()})`;
     return this.stringImpl();
   }
@@ -94,7 +94,7 @@ class Binary extends Clause {
   }
 
   stringImpl() {
-    return `${this.left.string()} ${this.op} ${this.right.string()}`;
+    return `${this.left.toString()} ${this.op} ${this.right.toString()}`;
   }
 }
 
@@ -104,7 +104,7 @@ class And extends Clause {
   }
 
   stringImpl(): string {
-    return this.clauses.map((cl) => cl.string(this.priority)).join(" && ");
+    return this.clauses.map((cl) => cl.toString(this.priority)).join(" && ");
   }
 }
 
@@ -114,7 +114,7 @@ class Or extends Clause {
   }
 
   stringImpl(): string {
-    return this.clauses.map((cl) => cl.string(this.priority)).join(" || ");
+    return this.clauses.map((cl) => cl.toString(this.priority)).join(" || ");
   }
 }
 
@@ -124,7 +124,7 @@ class Not extends Clause {
   }
 
   stringImpl(): string {
-    return "!" + this.clause.string(this.priority);
+    return "!" + this.clause.toString(this.priority);
   }
 }
 
@@ -177,12 +177,12 @@ class BooleanLiteral extends Clause {
   }
 }
 
-export function isFalse(clause: Clause) {
-  return clause instanceof BooleanLiteral && !clause.value;
+export function isFalse(clause: Clause | boolean) {
+  return clause === false || (clause instanceof BooleanLiteral && !clause.value);
 }
 
-export function isTrue(clause: Clause) {
-  return clause instanceof BooleanLiteral && clause.value;
+export function isTrue(clause: Clause | boolean) {
+  return clause === true || (clause instanceof BooleanLiteral && clause.value);
 }
 
 export const False = new BooleanLiteral(false);
