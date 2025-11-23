@@ -26,19 +26,54 @@ export const METADATA = Symbol("qcfg-js-vscode/commands/metadata");
 
 type Menu = ValueOf<typeof Menu>;
 
+/**
+ * Contribute menu item for various menus
+ *
+ * See https://code.visualstudio.com/api/references/contribution-points#contributes.menus.
+ */
 export const Menu = {
+  /**
+   * Editor title menu bar.
+   *
+   * To display button in the title itself use {@link Group.NAVIGATION} group.
+   */
   EDITOR_TITLE: "editor/title",
+
   COMMENT_TITLE: "comments/comment/title",
   COMMENT_CONTEXT: "comments/comment/context",
   COMMENT_THREAD_CONTEXT: "comments/commentThread/context",
   COMMENT_THREAD_TITLE: "comments/commentThread/title",
   COMMENT_THREAD_TITLE_CONTEXT: "comments/commentThread/title/context",
   COMMENT_THREAD_COMMENT_CONTEXT: "comments/commentThread/comment/context",
+
+  /**
+   * View title menu
+   *
+   * Use {@link Group.NAVIGATION} for buttons with icon.
+   */
   VIEW_TITLE: "view/title",
+
+  /**
+   * View item context menu
+   *
+   * Use {@link Group.INLINE} to action buttons with icons. See:
+   *
+   * - https://code.visualstudio.com/api/references/contribution-points#contributes.views
+   * - https://code.visualstudio.com/api/extension-guides/tree-view
+   */
   VIEW_ITEM_CONTEXT: "view/item/context",
   COMMENT_THREAD_ADDITIONAL_ACTIONS: "comments/commentThread/additionalActions",
   LINE_NUMBER_CONTEXT: "editor/lineNumber/context",
   MULTI_EDITOR_RESOURCE_TITLE: "multiDiffEditor/resource/title",
+} as const;
+
+/** Builtin group names */
+export const Group = {
+  /** Always be sorted to the top/beginning of a menu */
+  NAVIGATION: "navigation",
+
+  /** For some menu specifies to add a button with icon and not text menu item */
+  INLINE: "inline",
 } as const;
 
 export interface MenuCommand {
@@ -281,7 +316,7 @@ export function ViewItemCommand({
       commandPallete: When.False,
       menus: {
         [Menu.VIEW_ITEM_CONTEXT]: {
-          group: makeGroupName(group ?? (icon !== undefined ? "inline" : "menu"), args.counter),
+          group: makeGroupName(group ?? (icon !== undefined ? Group.INLINE : "menu"), args.counter),
           when: When.and(menuWhen, when ?? When.True),
         },
       },
