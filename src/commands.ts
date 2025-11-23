@@ -131,7 +131,6 @@ interface Command extends BaseCommand {
   callback: AnyFunction;
 }
 
-/** @param group */
 export function OrderedGroup(group = "") {
   let cnt = 0;
   return () => `${group}@${cnt++}`;
@@ -139,7 +138,6 @@ export function OrderedGroup(group = "") {
 
 class CommandsMetadataError extends LoggableError {}
 
-/** @param constructor */
 export function getMetadata(constructor: any): Metadata {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
   const metadata = constructor[METADATA];
@@ -209,7 +207,6 @@ export class Metadata extends Dataclass {
   }
 }
 
-/** @param metadata */
 export function makeMetadata(metadata: DataclassParams<Metadata>) {
   return Metadata.create(metadata);
 }
@@ -223,10 +220,6 @@ export function inheritMetadata(
   return makeMetadata({ ...baseMetadata, ...metadata });
 }
 
-/**
- * @param decoratorName
- * @param decorator
- */
 function wrapDecorator(
   decoratorName: string,
   decorator: (args: {
@@ -273,14 +266,6 @@ function wrapDecorator(
   };
 }
 
-/**
- * @param root0
- * @param root0.command
- * @param root0.title
- * @param root0.icon
- * @param root0.group
- * @param root0.when
- */
 export function ViewItemCommand({
   command,
   title,
@@ -324,15 +309,6 @@ export function ViewItemCommand({
   });
 }
 
-/**
- * @param root0
- * @param root0.command
- * @param root0.title
- * @param root0.icon
- * @param root0.group
- * @param root0.menu
- * @param root0.when
- */
 export function CommentCommand({
   command,
   title,
@@ -379,8 +355,6 @@ export abstract class Basic {
    * Main decorator API, to be overriden for other kinds of commands
    *
    * The command type should be the same as in {@link Basic.processCommand}
-   *
-   * @param command
    */
   static command(command: DecoratingCommand) {
     return Basic.addCommand(command);
@@ -390,9 +364,6 @@ export abstract class Basic {
    * Convert command added in {@link Basic.command} to proper type.
    *
    * Should be overriden for different kinds of commands.
-   *
-   * @param command
-   * @param _counter
    */
   protected processCommand(command: any, _counter: number): DecoratingCommand {
     return command as DecoratingCommand;
@@ -475,7 +446,6 @@ export class View extends Basic {
 
 const allCommands: Command[] = [];
 
-/** @param commands */
 function defineCommands(...commands: Command[]) {
   allCommands.push(...commands);
 }
@@ -534,8 +504,9 @@ export function generatePackageJson() {
 }
 
 /**
- * @param group
- * @param counter
+ * Add order number to a group name if not specified.
+ *
+ * See https://code.visualstudio.com/api/references/contribution-points#Sorting-inside-groups
  */
 function makeGroupName(group: string | undefined, counter: number) {
   return group?.includes("@") ? group : (group ?? "") + "@" + String(counter);
@@ -545,16 +516,11 @@ const COMMENT_THREAD_BACK_REFERENCE = Symbol(
   "qcfg-js-vscode/commands/comment-thread-back-reference",
 );
 
-/**
- * @param thread
- * @param backRef
- */
 export function commentThreadSetBackReference(thread: vscode.CommentThread, backRef: any) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
   (thread as any)[COMMENT_THREAD_BACK_REFERENCE] = backRef;
 }
 
-/** @param thread */
 export function commentThreadGetBackReference(thread: vscode.CommentThread) {
   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
   const backRef = (thread as any)[COMMENT_THREAD_BACK_REFERENCE];
@@ -563,15 +529,6 @@ export function commentThreadGetBackReference(thread: vscode.CommentThread) {
   return backRef;
 }
 
-/**
- * @param root0
- * @param root0.command
- * @param root0.icon
- * @param root0.title
- * @param root0.when
- * @param root0.menu
- * @param root0.group
- */
 export function CommentThreadCommand({
   command,
   icon,
