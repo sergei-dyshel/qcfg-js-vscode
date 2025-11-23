@@ -123,11 +123,10 @@ interface Command extends BaseCommand {
   /**
    * When to show command in the Command Palette.
    *
-   * By default all commands are shown. Use something like {@link When.False} to hide.
-   *
-   * REFACTOR: use `null` as shortcut for When.False
+   * By default all commands are shown. Use something like {@link When.False} or just `false` to
+   * unconditionally hide.
    */
-  commandPallete?: When.Clause;
+  commandPallete?: When.Clause | boolean;
 
   /** Menu contexts to show the command */
   menus?: Partial<Record<Menu, MenuItem>>;
@@ -302,7 +301,7 @@ export function ViewItemCommand({
       title: title ?? upperCaseFirstLetter(args.methodName),
       icon,
       callback: args.callback,
-      commandPallete: When.False,
+      commandPallete: false,
       menus: {
         [Menu.VIEW_ITEM_CONTEXT]: {
           group: addGroupOrder(group ?? (icon !== undefined ? Group.INLINE : "menu"), args.counter),
@@ -336,7 +335,7 @@ export function CommentCommand({
       title,
       icon,
       callback: args.callback,
-      commandPallete: When.False,
+      commandPallete: false,
       menus: {
         [menu]: {
           group: addGroupOrder(group ?? (icon !== undefined ? "inline" : undefined), args.counter),
@@ -437,7 +436,7 @@ export class View extends Basic {
     const when = When.and(When.view.equals(metadata.getViewId()), command.when ?? When.True);
     return {
       ...command,
-      commandPallete: command.commandPallete ?? When.False,
+      commandPallete: command.commandPallete ?? false,
       menus: {
         [Menu.VIEW_TITLE]: {
           group: addGroupOrder(group, counter),
@@ -472,7 +471,7 @@ export function generatePackageJson() {
       command.category ??
       (command.commandPallete && !When.isFalse(command.commandPallete) ? "CRUX" : undefined),
     ...pick(command, "command", "title"),
-    enablement: command.enablement ? command.enablement.string() : undefined,
+    enablement: command.enablement ? command.enablement.toString() : undefined,
     icon: command.icon
       ? command.icon instanceof Icon
         ? command.icon.label
@@ -487,7 +486,7 @@ export function generatePackageJson() {
     )
     .map((command) => ({
       command: command.command,
-      when: command.commandPallete!.string(),
+      when: String(command.commandPallete!),
     }));
 
   const menus: Record<string, { command: string; group?: string; when?: string }[]> = {
@@ -501,7 +500,7 @@ export function generatePackageJson() {
           command: command.command,
           ...item,
           group: determineGroup(command, menu, item),
-          when: !item.when || When.isTrue(item.when) ? undefined : item.when.string(),
+          when: !item.when || When.isTrue(item.when) ? undefined : item.when.toString(),
         });
       }
   }
@@ -588,7 +587,7 @@ export function CommentThreadCommand({
       title,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument
       callback: (item) => args.method.call(commentThreadGetBackReference(item)),
-      commandPallete: When.False,
+      commandPallete: false,
       icon,
       menus,
     });
