@@ -42,6 +42,9 @@ export class StringContext extends Context {
   startsWith(other: string) {
     return this.match(`^${escapeRegExp(other)}`);
   }
+  in(...values: string[]) {
+    return or(...values.map((value) => this.equals(value)));
+  }
 }
 
 export class UriContext extends StringContext {
