@@ -9,7 +9,7 @@ import {
   assertInstanceOf,
   assertNotNull,
 } from "@sergei-dyshel/typescript/error";
-import { pick, sortObjectKeys } from "@sergei-dyshel/typescript/object";
+import { objectEntries, pick, sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { lowerCaseFirstLetter, upperCaseFirstLetter } from "@sergei-dyshel/typescript/string";
 import type { AnyFunction, ValueOf } from "@sergei-dyshel/typescript/types";
 import { registerCommand } from "@sergei-dyshel/vscode/error-handling";
@@ -76,14 +76,18 @@ export const Group = {
   INLINE: "inline",
 } as const;
 
-export interface MenuCommand {
+/** Parameters of command under specific menu */
+export interface MenuItem {
   /**
    * Group menu command together
    *
-   * See https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for more
-   * details on group names and sorting
+   * If not specified and the command has an icon, automatically use {@link Group.INLINE} or
+   * {@link Group.NAVIGATION}. Use `null` to disablel this behavior and leave group empty. See
+   *
+   * https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for more
+   * details on group names and sorting.
    */
-  group?: string;
+  group?: string | null;
 
   /** When show command in the menu */
   when?: When.Clause;
@@ -126,7 +130,7 @@ interface Command extends BaseCommand {
   commandPallete?: When.Clause;
 
   /** Menu contexts to show the command */
-  menus?: Partial<Record<Menu, MenuCommand>>;
+  menus?: Partial<Record<Menu, MenuItem>>;
 
   callback: AnyFunction;
 }
@@ -301,7 +305,7 @@ export function ViewItemCommand({
       commandPallete: When.False,
       menus: {
         [Menu.VIEW_ITEM_CONTEXT]: {
-          group: makeGroupName(group ?? (icon !== undefined ? Group.INLINE : "menu"), args.counter),
+          group: addGroupOrder(group ?? (icon !== undefined ? Group.INLINE : "menu"), args.counter),
           when: When.and(menuWhen, when ?? When.True),
         },
       },
@@ -335,7 +339,7 @@ export function CommentCommand({
       commandPallete: When.False,
       menus: {
         [menu]: {
-          group: makeGroupName(group ?? (icon !== undefined ? "inline" : undefined), args.counter),
+          group: addGroupOrder(group ?? (icon !== undefined ? "inline" : undefined), args.counter),
           when: When.and(
             When.commentController.equals(metadata.getCommentControllerId()),
             when ?? When.True,
@@ -436,7 +440,7 @@ export class View extends Basic {
       commandPallete: command.commandPallete ?? When.False,
       menus: {
         [Menu.VIEW_TITLE]: {
-          group: makeGroupName(group, counter),
+          group: addGroupOrder(group, counter),
           when: when,
         },
       },
@@ -491,16 +495,33 @@ export function generatePackageJson() {
   };
   for (const command of allCommands) {
     if (command.menus)
-      for (const [menu, info] of Object.entries(command.menus)) {
+      for (const [menu, item] of objectEntries(command.menus as Required<typeof command.menus>)) {
         if (!(menu in menus)) menus[menu] = [];
         menus[menu].push({
           command: command.command,
-          ...info,
-          when: !info.when || When.isTrue(info.when) ? undefined : info.when.string(),
+          ...item,
+          group: determineGroup(command, menu, item),
+          when: !item.when || When.isTrue(item.when) ? undefined : item.when.string(),
         });
       }
   }
   return { commands, menus: sortObjectKeys(menus) };
+}
+
+function determineGroup(command: Command, menu: Menu, item: MenuItem) {
+  if (item.group === null) return undefined;
+  if (item.group) return item.group;
+  if (!command.icon) return undefined;
+
+  switch (menu) {
+    case Menu.VIEW_TITLE:
+    case Menu.EDITOR_TITLE:
+      return Group.NAVIGATION;
+    case Menu.VIEW_ITEM_CONTEXT:
+      return Group.INLINE;
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -508,7 +529,7 @@ export function generatePackageJson() {
  *
  * See https://code.visualstudio.com/api/references/contribution-points#Sorting-inside-groups
  */
-function makeGroupName(group: string | undefined, counter: number) {
+function addGroupOrder(group: string | undefined, counter: number) {
   return group?.includes("@") ? group : (group ?? "") + "@" + String(counter);
 }
 
@@ -553,7 +574,7 @@ export function CommentThreadCommand({
       [menu ?? (icon ? Menu.COMMENT_THREAD_TITLE : Menu.COMMENT_THREAD_CONTEXT)]: {
         // if group is given and has '@' in it then just use it
         // otherwise append method counter
-        group: makeGroupName(group, args.counter),
+        group: addGroupOrder(group, args.counter),
         when: When.and(
           When.commentController.equals(metadata.getCommentControllerId()),
           when ?? When.True,
