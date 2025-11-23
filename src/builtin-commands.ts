@@ -194,3 +194,19 @@ export interface FindInFilesArgs {
 export async function findInFiles(args?: FindInFilesArgs) {
   await commands.executeCommand("workbench.action.findInFiles", args);
 }
+
+export async function addComment(options?: { range?: Range; fileComment?: boolean }) {
+  await commands.executeCommand("workbench.action.addComment", options);
+}
+
+export async function expandAllComments() {
+  await commands.executeCommand("workbench.action.expandAllComments");
+}
+
+export async function expandUnresolvedComments() {
+  await commands.executeCommand("workbench.action.expandUnresolvedComments");
+}
+
+export async function collapseAllComments() {
+  await commands.executeCommand("workbench.action.collapseAllComments");
+}
