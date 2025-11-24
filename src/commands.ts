@@ -1,7 +1,6 @@
 /**
  * @file Infrastructure for declaring and defining VScode commands using decorators
  */
-import { Dataclass, type DataclassParams } from "@sergei-dyshel/typescript";
 import { defaultCompare } from "@sergei-dyshel/typescript/array";
 import {
   LoggableError,
@@ -161,18 +160,11 @@ export function OrderedGroup(group = "") {
 class CommandsMetadataError extends LoggableError {}
 
 export function getMetadata(constructor: any): Metadata {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment
-  const metadata = constructor[METADATA];
-  if (!metadata) return Metadata.empty;
-  assertInstanceOf(
-    metadata,
-    Metadata,
-    "Command metadata must be instance of CommandMetadata class",
-  );
-  return metadata;
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return
+  return constructor[METADATA] ?? {};
 }
 
-export class Metadata extends Dataclass {
+export interface Metadata {
   /**
    * First component of command name, usually extension-specific.
    *
@@ -213,36 +205,30 @@ export class Metadata extends Dataclass {
    * Using separate view item IDs for each type of item allows to separate commands.
    */
   viewItemId?: string;
-
-  static empty = Metadata.create({});
-
-  getCommandPrefix() {
-    assertNotNull(this.commandPrefix, "Must define commandPrefix command metadata");
-    return this.commandPrefix;
-  }
-
-  getCommentControllerId() {
-    assertNotNull(this.commentControlledId, "Must define commentControllerId command metadata");
-    return this.commentControlledId;
-  }
-
-  getViewId() {
-    assertNotNull(this.viewId, "Must define viewId command metadata");
-    return this.viewId;
-  }
 }
 
-export function makeMetadata(metadata: DataclassParams<Metadata>) {
-  return Metadata.create(metadata);
+function assertCommandPrefix(metadata: Metadata) {
+  assertNotNull(metadata.commandPrefix, "Must define commandPrefix command metadata");
+  return metadata.commandPrefix;
+}
+
+function assertCommentControllerId(metadata: Metadata) {
+  assertNotNull(metadata.commentControlledId, "Must define commentControllerId command metadata");
+  return metadata.commentControlledId;
+}
+
+function assertViewId(metadata: Metadata) {
+  assertNotNull(metadata.viewId, "Must define viewId command metadata");
+  return metadata.viewId;
 }
 
 /** Inherit metadata from another class. */
 export function inheritMetadata(
   base: Function & { prototype: any },
-  metadata?: DataclassParams<Metadata>,
-) {
+  metadata?: Metadata,
+): Metadata {
   const baseMetadata = getMetadata(base);
-  return makeMetadata({ ...baseMetadata, ...metadata });
+  return { ...baseMetadata, ...metadata };
 }
 
 function wrapDecorator(
@@ -307,7 +293,7 @@ export function ViewItemCommand({
     const metadata = getMetadata(args.constructor);
 
     const menuWhen = When.and(
-      When.view.equals(metadata.getViewId()),
+      When.view.equals(assertViewId(metadata)),
       metadata.viewItemId ? When.viewItem.equals(metadata.viewItemId) : When.True,
       metadata.when ?? When.True,
     );
@@ -315,7 +301,7 @@ export function ViewItemCommand({
       command:
         command ??
         [
-          metadata.getCommandPrefix(),
+          assertCommandPrefix(metadata),
           metadata.viewItemId ?? lowerCaseFirstLetter(args.className),
           args.methodName,
         ].join("."),
@@ -352,7 +338,7 @@ export function CommentCommand({
   return wrapDecorator(CommentCommand.name, (args) => {
     const metadata = getMetadata(args.constructor);
     defineCommands({
-      command: command ?? [metadata.getCommandPrefix(), "comment", args.methodName].join("."),
+      command: command ?? [assertCommandPrefix(metadata), "comment", args.methodName].join("."),
       title,
       icon,
       callback: args.callback,
@@ -361,7 +347,7 @@ export function CommentCommand({
         [menu]: {
           group: addGroupOrder(group ?? (icon !== undefined ? "inline" : undefined), args.counter),
           when: When.and(
-            When.commentController.equals(metadata.getCommentControllerId()),
+            When.commentController.equals(assertCommentControllerId(metadata)),
             when ?? When.True,
           ),
         },
@@ -408,7 +394,7 @@ export abstract class Basic {
 
   protected commandName(methodName: string) {
     const metadata = getMetadata(this.constructor);
-    const words: string[] = [metadata.getCommandPrefix()];
+    const words: string[] = [assertCommandPrefix(metadata)];
     const suffix = metadata.commandSuffix;
     if (suffix) words.push(suffix);
     words.push(methodName);
@@ -460,7 +446,7 @@ export class View extends Basic {
   protected override processCommand(command: DecoratedViewCommand, counter: number) {
     const metadata = getMetadata(this.constructor);
     const group = command.group ?? (command.icon ? "navigation" : "_default");
-    const when = When.and(When.view.equals(metadata.getViewId()), command.when ?? When.True);
+    const when = When.and(When.view.equals(assertViewId(metadata)), command.when ?? When.True);
     return {
       ...command,
       commandPallete: command.commandPallete ?? metadata.commandPallete ?? false,
@@ -606,7 +592,7 @@ export function CommentThreadCommand({
         // otherwise append method counter
         group: addGroupOrder(group, args.counter),
         when: When.and(
-          When.commentController.equals(metadata.getCommentControllerId()),
+          When.commentController.equals(assertCommentControllerId(metadata)),
           when ?? When.True,
           metadata.when ?? When.True,
         ),
@@ -614,7 +600,8 @@ export function CommentThreadCommand({
     };
 
     defineCommands({
-      command: command ?? [metadata.getCommandPrefix(), "commentThread", args.methodName].join("."),
+      command:
+        command ?? [assertCommandPrefix(metadata), "commentThread", args.methodName].join("."),
       title,
       // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument
       callback: (item) => args.method.call(commentThreadGetBackReference(item)),
