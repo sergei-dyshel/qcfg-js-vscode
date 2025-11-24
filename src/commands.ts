@@ -13,7 +13,6 @@ import { objectEntries, pick, sortObjectKeys } from "@sergei-dyshel/typescript/o
 import { lowerCaseFirstLetter, upperCaseFirstLetter } from "@sergei-dyshel/typescript/string";
 import type { AnyFunction, ValueOf } from "@sergei-dyshel/typescript/types";
 import { registerCommand } from "@sergei-dyshel/vscode/error-handling";
-import "reflect-metadata";
 import type * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { Icon, ResourceIcon } from "./icon";
@@ -23,6 +22,12 @@ import { When } from "./when";
 
 /** Symbol to store class's static metdata needed for commands */
 export const METADATA = Symbol("qcfg-js-vscode/commands/metadata");
+
+/** Used for storing counter for ordering commands inside menu */
+const COUNTER = Symbol("qcfg-js-vscode/commands/counter");
+
+/** Used for storing command info */
+const COMMAND = Symbol("qcfg-js-vscode/commands/command");
 
 type Menu = ValueOf<typeof Menu>;
 
@@ -251,7 +256,7 @@ function wrapDecorator(
     callback: (item: any) => any;
   }) => void,
 ) {
-  return (target: any, property: string, descriptor: PropertyDescriptor) => {
+  return (prototype: any, property: string, descriptor: PropertyDescriptor) => {
     assert(
       typeof descriptor.value === "function",
       `${decoratorName} can only be applied to methods methods`,
@@ -259,24 +264,23 @@ function wrapDecorator(
     const func = descriptor.value as Function;
     assert(func.length == 0, `'${decoratorName}' can only be applied to methods without arguments`);
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-    let counter = Reflect.getMetadata("qcfg-command-counter", target) as number | undefined;
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    const constructor = prototype.constructor as { name: string; [COUNTER]?: number };
+
+    let counter = constructor[COUNTER];
     if (counter === undefined) counter = 0;
     else counter++;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-    Reflect.defineMetadata("qcfg-command-counter", counter, target);
+    constructor[COUNTER] = counter;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-    const className: string = target.constructor.name;
+    const className: string = constructor.name;
     const methodName = property;
     try {
       decorator({
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
-        constructor: target.constructor,
+        constructor,
         className,
         methodName,
         method: descriptor.value as Function,
-        counter: counter,
+        counter,
         // eslint-disable-next-line @typescript-eslint/no-unsafe-return
         callback: (item: any) => (descriptor.value as Function).call(item),
       });
@@ -369,8 +373,6 @@ export function CommentCommand({
 type DecoratingCommand = Omit<Command, "callback" | "command"> & { command?: string };
 
 export abstract class Basic {
-  private static metadataKey = "commands";
-
   /**
    * Main decorator API, to be overriden for other kinds of commands
    *
@@ -389,8 +391,13 @@ export abstract class Basic {
     return command as DecoratingCommand;
   }
 
-  protected static addCommand(command: any) {
-    return Reflect.metadata(Basic.metadataKey, command);
+  protected static addCommand(command: DecoratingCommand | DecoratedViewCommand) {
+    return (prototype: any, methodName: string, _: PropertyDescriptor) => {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      const method = prototype[methodName] as Function & { [COMMAND]?: typeof command };
+      assertInstanceOf(method, Function);
+      method[COMMAND] = command;
+    };
   }
 
   /** For logging, error messages etc. */
@@ -410,15 +417,18 @@ export abstract class Basic {
 
   constructor() {
     let counter = 0;
-    for (const methodName of Object.getOwnPropertyNames(Object.getPrototypeOf(this))) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-      const metadata = Reflect.getMetadata(Basic.metadataKey, this, methodName);
+    const prototype = Object.getPrototypeOf(this) as Record<
+      string,
+      Function & { [COMMAND]?: Command }
+    >;
+    for (const methodName of Object.getOwnPropertyNames(prototype)) {
+      const method = prototype[methodName];
+      const metadata = method[COMMAND];
       if (!metadata) continue;
-      const command = this.processCommand(metadata, counter++);
       const qualName = `${this.className}.${methodName}`;
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      const method = (this as any)[methodName] as Function;
       assert(typeof method === "function", `Expected ${qualName} to be function`);
+
+      const command = this.processCommand(metadata, counter++);
       const callback = method.bind(this) as () => any;
 
       try {
