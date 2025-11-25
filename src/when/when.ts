@@ -1,3 +1,13 @@
+/**
+ * @module
+ * Programmatically build vscode "when" clauses.
+ *
+ * Defines constants (e.g. context key names) as well as expression primitives (
+ * e.g. and, or, not) with simple serialization.
+ *
+ * See https://code.visualstudio.com/api/references/when-clause-contexts.
+ */
+
 import { escapeRegExp } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { ValueOf } from "@sergei-dyshel/typescript/types";
@@ -153,17 +163,34 @@ export class UserBooleanContext extends BooleanContext {
   }
 }
 
-export function and(...clauses: readonly Clause[]) {
+export function and(...clauses: readonly (Clause | boolean)[]): Clause {
   for (const cl of clauses) if (isFalse(cl)) return False;
-  return new And(clauses.filter((cl) => !isTrue(cl)));
+  const realClauses = clauses.filter((cl) => !isTrue(cl)) as Clause[];
+  if (realClauses.length === 0) return True;
+  if (realClauses.length === 1) return realClauses[0];
+  return new And(realClauses);
 }
 
-export function or(...clauses: readonly Clause[]) {
+/**
+ * Like {@link and} but consider `undefined` as `true`.
+ */
+export function combine(...clauses: readonly (Clause | boolean | undefined)[]) {
+  const definedClauses = clauses.filter((cl) => cl !== undefined);
+  if (definedClauses.length === 0) return undefined;
+  const result = and(...definedClauses);
+  return isTrue(result) ? undefined : result;
+}
+
+export function or(...clauses: readonly (Clause | boolean)[]): Clause {
   for (const cl of clauses) if (isTrue(cl)) return True;
-  return new Or(clauses.filter((cl) => !isFalse(cl)));
+  const realClauses = clauses.filter((cl) => !isFalse(cl)) as Clause[];
+  if (realClauses.length === 0) return True;
+  if (realClauses.length === 1) return realClauses[0];
+  return new Or(realClauses);
 }
 
-export function not(clause: Clause) {
+export function not(clause: Clause | boolean) {
+  if (typeof clause === "boolean") return !clause;
   return new Not(clause);
 }
 
