@@ -452,9 +452,11 @@ export class Tree<T extends TreeNode = TreeNode>
         // if available, copy static property viewItemId from node class so that
         // commands defined with decorator would work (the "when" clause)
         if (!treeItem.contextValue) {
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-          const metadata = Commands.getMetadata((node as any)?.constructor);
-          if (metadata.viewItemId) {
+          const metadata = Commands.getMetadata(
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+            (node as any)?.constructor,
+          ) as Commands.ViewItemMetadata | undefined;
+          if (metadata?.viewItemId) {
             assert(
               treeItem.contextValue === undefined,
               "Can not override `contextValue` when `viewItemId` is defined by tree view item class",

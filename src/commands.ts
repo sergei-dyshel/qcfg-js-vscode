@@ -8,9 +8,9 @@ import {
   assertInstanceOf,
   assertNotNull,
 } from "@sergei-dyshel/typescript/error";
-import { objectEntries, pick, sortObjectKeys } from "@sergei-dyshel/typescript/object";
+import { mapValues, objectEntries, pick, sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { lowerCaseFirstLetter } from "@sergei-dyshel/typescript/string";
-import type { AnyFunction, ValueOf } from "@sergei-dyshel/typescript/types";
+import type { AnyFunction, ValueOf, WithRequired } from "@sergei-dyshel/typescript/types";
 import { registerCommand } from "@sergei-dyshel/vscode/error-handling";
 import type * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
@@ -95,7 +95,7 @@ export interface MenuItem {
    * https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for more
    * details on group names and sorting.
    */
-  group?: string | null;
+  group?: string;
 
   /** When show command in the menu */
   when?: When.Clause;
@@ -103,15 +103,16 @@ export interface MenuItem {
   // IMPROVE: allow adding submenus (grep vscode/menuExtensionPoints.ts for `submenu`)
 }
 
-interface BaseCommand {
-  // REFACTOR: rename to "name"
-  command: string;
-  title: string;
-  icon?: Icon | ResourceIcon;
+class CommandsError extends LoggableError {}
+
+/** Retrieve commands metadata for given class */
+// REFACTOR: use function for specific property instead
+export function getMetadata(constructor: any): BaseMetadata | undefined {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return
+  return constructor[METADATA];
 }
 
-// REFACTOR: this interface should be picked out of metadata interfaces, move it to implementation
-interface Command extends BaseCommand {
+export interface BaseMetadata {
   /**
    * Category string by which the command is grouped in the UI.
    *
@@ -121,13 +122,68 @@ interface Command extends BaseCommand {
   category?: string;
 
   /**
+   * First component of command name, usually extension-specific.
+   *
+   * Needs to be defined when class has commands with undefined {@link BaseCommandMetadata.name}.
+   */
+  namePrefix?: string;
+
+  /**
+   * Second component of command name.
+   *
+   * When {@link BaseCommandMetadata.name} is missing, it's derived from context:
+   *
+   * - Global commands - none.
+   * - View - {@link ViewMetadata.viewId}.
+   * - View item - {@link ViewItemMetadata.viewItemId} or class name.
+   * - Comment - `comment`.
+   * - Comment thread - `commentThread`.
+   *
+   * Use `null` to avoid inference and override to empty.
+   */
+  nameInfix?: string | null;
+
+  /**
+   * Last component of command name.
+   *
+   * When {@link BaseCommandMetadata.name} is missing, it's derived from method name.
+   */
+  nameSuffix?: string;
+
+  /** See {@link MenuItem.when}. When decorating class, it will be applied to all commands. */
+  when?: When.Clause;
+
+  /**
    * When to show command as **enabled** in menu and allow it to be executed with keybinding
    *
    * See https://code.visualstudio.com/api/extension-guides/command#enablement-of-commands for
    * explanation of difference between `enablement` and `when`.
    */
-  enablement?: When.Clause;
+  enablement?: When.Clause | boolean;
+}
 
+interface BaseCommandMetadata extends BaseMetadata {
+  /**
+   * Command title as will be shown in command palette and menus.
+   *
+   * See https://code.visualstudio.com/api/extension-guides/command#naming-conventions for naming
+   * conventions.
+   */
+  title: string;
+
+  /**
+   * Internal command name. When not specified will be derived based on other properties.
+   */
+  name?: string;
+
+  icon?: Icon | ResourceIcon;
+}
+
+//
+// Global commands
+//
+
+interface GlobalMetadata extends BaseMetadata {
   /**
    * When to show command in the Command Pallete.
    *
@@ -135,58 +191,49 @@ interface Command extends BaseCommand {
    * force showing or hidding command.
    */
   commandPallete?: When.Clause | boolean;
+}
 
+export function Global(metadata?: GlobalMetadata) {
+  return makeCommands(metadata, true /* staticMethod */, Global.name, makeGlobalCommand);
+}
+
+interface GlobalCommandMetadata extends GlobalMetadata, BaseCommandMetadata {
   /** Menu contexts to show the command */
   menus?: Partial<Record<Menu, MenuItem>>;
-
-  callback: AnyFunction;
 }
 
-class CommandsError extends LoggableError {}
-
-/** Retrieve commands metadata for given class */
-export function getMetadata(constructor: any): Metadata {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return
-  return constructor[METADATA] ?? {};
+export function GlobalCommand(cmd: GlobalCommandMetadata) {
+  return addCommand(cmd, GlobalCommand.name, true /* staticMethod */);
 }
 
-// REFACTOR: Make inheritence chain of metadata interfaces, unifying class and command metadata
-export interface Metadata {
-  /** See {@link Command.category} */
-  category?: string;
+//
+// View commands
+//
 
-  /**
-   * First component of command name, usually extension-specific.
-   *
-   * Needs to be defined when class has commands without custom `name` property.
-   */
-  commandPrefix?: string;
-
-  /**
-   * See {@link vscode.comments.createCommentController}.
-   *
-   * Must be defined for all classes that have controller commands.
-   */
-  commentControlledId?: string;
-
+export interface ViewMetadata extends GlobalMetadata {
   /**
    * ID of view (webview/tree) contribued by extension.
    *
    * Must be defined in class with view-related commands.
    */
   viewId?: string;
+}
 
-  /**
-   * Second component of command name.
-   */
-  commandSuffix?: string;
+export function View(metadata: ViewMetadata) {
+  return makeCommands(metadata, true /* staticMethod */, View.name, makeViewCommand);
+}
 
-  /** Add this clause to `when` of all commands defined by the class. */
-  when?: When.Clause;
+interface ViewCommandMetadata extends ViewMetadata, BaseCommandMetadata, MenuItem {}
 
-  /** Default {@link Command.commandPallete} value for all commands in class. */
-  commandPallete?: When.Clause | boolean;
+export function ViewCommand(command: ViewCommandMetadata) {
+  return addCommand(command, ViewCommand.name, true /* staticMethod */);
+}
 
+//
+// View item commands
+//
+
+export interface ViewItemMetadata extends ViewMetadata {
   /**
    * ID specific to particuliar type of tree view item.
    *
@@ -195,54 +242,13 @@ export interface Metadata {
   viewItemId?: string;
 }
 
-//
-// Global commands
-//
-
-type GlobalCommandInfo = Omit<Command, "callback" | "command"> & { command?: string };
-
-export function Global(metadata?: Metadata) {
-  return makeCommands(metadata, true /* staticMethod */, makeGlobalCommand);
+export function ViewItem(metadata?: ViewItemMetadata) {
+  return makeCommands(metadata, false /* staticMethod */, ViewItem.name, makeViewItemCommand);
 }
 
-export function GlobalCommand(cmd: GlobalCommandInfo) {
-  return addCommand(cmd, GlobalCommand.name, true /* staticMethod */);
-}
+interface ViewItemCommandMetadata extends ViewItemMetadata, BaseCommandMetadata, MenuItem {}
 
-//
-// View commands
-//
-
-type DecoratedViewCommand = Omit<GlobalCommandInfo, "menus"> & {
-  group?: string;
-  when?: When.Clause;
-};
-
-export function View(metadata: Metadata) {
-  return makeCommands(metadata, true /* staticMethod */, makeViewCommand);
-}
-
-export function ViewCommand(command: DecoratedViewCommand) {
-  return addCommand(command, ViewCommand.name, true /* staticMethod */);
-}
-
-//
-// View item commands
-//
-
-type ViewItemCommandInfo = Omit<BaseCommand, "title" | "command"> & {
-  title: string;
-
-  command?: string;
-  group?: string;
-  when?: When.Clause;
-};
-
-export function ViewItem(metadata?: Metadata) {
-  return makeCommands(metadata, false /* staticMethod */, makeViewItemCommand);
-}
-
-export function ViewItemCommand(command: ViewItemCommandInfo) {
+export function ViewItemCommand(command: ViewItemCommandMetadata) {
   return addCommand(command, ViewItemCommand.name, false /* staticMethod */);
 }
 
@@ -250,21 +256,30 @@ export function ViewItemCommand(command: ViewItemCommandInfo) {
 // Comment
 //
 
-type CommentCommandInfo = Omit<BaseCommand, "command"> & {
-  command?: string;
-  group?: string;
-  menu:
+interface CommentMetadata extends BaseMetadata {
+  /**
+   * See {@link vscode.comments.createCommentController}.
+   *
+   * Must be defined for all classes that have controller commands.
+   */
+  commentControlledId?: string;
+}
+
+export function Comment(metadata: CommentMetadata) {
+  return makeCommands(metadata, false /* staticMethod */, Comment.name, makeCommentCommand);
+}
+
+interface CommentCommandMetadata extends CommentMetadata, BaseCommandMetadata, MenuItem {
+  /**
+   * If not give, put in title if icon present.
+   */
+  menu?:
     | typeof Menu.COMMENT_TITLE
     | typeof Menu.COMMENT_CONTEXT
     | typeof Menu.COMMENT_THREAD_COMMENT_CONTEXT;
-  when?: When.Clause;
-};
-
-export function Comment(metadata: Metadata) {
-  return makeCommands(metadata, false /* staticMethod */, makeCommentCommand);
 }
 
-export function CommentCommand(command: CommentCommandInfo) {
+export function CommentCommand(command: CommentCommandMetadata) {
   return addCommand(command, CommentCommand.name, false /* staticMethod */);
 }
 
@@ -272,21 +287,24 @@ export function CommentCommand(command: CommentCommandInfo) {
 // Comment thread
 //
 
-type CommentThreadCommandInfo = Omit<BaseCommand, "command"> & {
-  command?: string;
+export function CommentThread(metadata?: CommentMetadata) {
+  return makeCommands(
+    metadata,
+    false /* staticMethod */,
+    CommentThread.name,
+    makeCommentThreadCommand,
+  );
+}
+
+interface CommentThreadCommandMetadata extends CommentMetadata, BaseCommandMetadata, MenuItem {
   menu?:
     | typeof Menu.COMMENT_THREAD_ADDITIONAL_ACTIONS
     | typeof Menu.COMMENT_THREAD_TITLE
     | typeof Menu.COMMENT_THREAD_CONTEXT
     | typeof Menu.COMMENT_THREAD_TITLE_CONTEXT;
-  group?: string;
-  when?: When.Clause;
-};
-export function CommentThread(metadata?: Metadata) {
-  return makeCommands(metadata, false /* staticMethod */, makeCommentThreadCommand);
 }
 
-export function CommentThreadCommand(command: CommentThreadCommandInfo) {
+export function CommentThreadCommand(command: CommentThreadCommandMetadata) {
   return addCommand(command, CommentThreadCommand.name, false /* staticMethod */);
 }
 
@@ -314,7 +332,7 @@ export function commentThreadGetBackReference(thread: vscode.CommentThread) {
  */
 export function register() {
   ExtensionContext.get().subscriptions.push(
-    ...allCommands.map((command) => registerCommand(command.command, command.callback)),
+    ...allCommands.map((command) => registerCommand(command.name, command.callback)),
   );
 }
 
@@ -323,9 +341,11 @@ export function register() {
  * manifest
  */
 export function generatePackageJson() {
-  allCommands.sort((c1, c2) => defaultCompare(c1.command, c2.command));
+  allCommands.sort((c1, c2) => defaultCompare(c1.name, c2.name));
   const commands = allCommands.map((command) => ({
-    ...pick(command, "category", "command", "title"),
+    ...pick(command, "category"),
+    command: command.name,
+    ...pick(command, "title"),
     enablement: command.enablement ? command.enablement.toString() : undefined,
     icon: command.icon
       ? command.icon instanceof Icon
@@ -340,7 +360,7 @@ export function generatePackageJson() {
       (command) => command.commandPallete !== undefined && !When.isTrue(command.commandPallete),
     )
     .map((command) => ({
-      command: command.command,
+      command: command.name,
       when: String(command.commandPallete!),
     }));
 
@@ -352,9 +372,8 @@ export function generatePackageJson() {
       for (const [menu, item] of objectEntries(command.menus as Required<typeof command.menus>)) {
         if (!(menu in menus)) menus[menu] = [];
         menus[menu].push({
-          command: command.command,
+          command: command.name,
           ...item,
-          group: determineGroup(command, menu, item),
           when: !item.when || When.isTrue(item.when) ? undefined : item.when.toString(),
         });
       }
@@ -386,9 +405,8 @@ const DECORATOR_NAME = Symbol("qcfg-js-vscode/commands/decorator-name");
 
 type Menu = ValueOf<typeof Menu>;
 
-interface MakeCommandArgs<C> {
-  command: C;
-  metadata: Metadata;
+interface MakeCommandArgs<CmdMd> {
+  metadata: CmdMd;
   constructor: Function;
   className: string;
   methodName: string;
@@ -397,26 +415,12 @@ interface MakeCommandArgs<C> {
   decoratorName?: string;
 }
 
+type Command = WithRequired<GlobalCommandMetadata, "name" | "title"> & { callback: AnyFunction };
+
 const allCommands: Command[] = [];
 
 function defineCommands(...commands: Command[]) {
   allCommands.push(...commands);
-}
-
-function determineGroup(command: Command, menu: Menu, item: MenuItem) {
-  if (item.group === null) return undefined;
-  if (item.group) return item.group;
-  if (!command.icon) return undefined;
-
-  switch (menu) {
-    case Menu.VIEW_TITLE:
-    case Menu.EDITOR_TITLE:
-      return Group.NAVIGATION;
-    case Menu.VIEW_ITEM_CONTEXT:
-      return Group.INLINE;
-    default:
-      return undefined;
-  }
 }
 
 /**
@@ -425,20 +429,20 @@ function determineGroup(command: Command, menu: Menu, item: MenuItem) {
  * See https://code.visualstudio.com/api/references/contribution-points#Sorting-inside-groups
  */
 function addGroupOrder(group: string | undefined, counter: number) {
-  return group?.includes("@") ? group : (group ?? "") + "@" + String(counter);
+  return group ? (group.includes("@") ? group : `${group}@${counter}`) : undefined;
 }
 
-function assertCommandPrefix(metadata: Metadata) {
-  assertNotNull(metadata.commandPrefix, "Must define commandPrefix command metadata");
-  return metadata.commandPrefix;
+function assertCommandPrefix(metadata: BaseMetadata) {
+  assertNotNull(metadata.namePrefix, "Must define commandPrefix command metadata");
+  return metadata.namePrefix;
 }
 
-function assertCommentControllerId(metadata: Metadata) {
+function assertCommentControllerId(metadata: CommentMetadata) {
   assertNotNull(metadata.commentControlledId, "Must define commentControllerId command metadata");
   return metadata.commentControlledId;
 }
 
-function assertViewId(metadata: Metadata) {
+function assertViewId(metadata: ViewMetadata) {
   assertNotNull(metadata.viewId, "Must define viewId command metadata");
   return metadata.viewId;
 }
@@ -446,18 +450,24 @@ function assertViewId(metadata: Metadata) {
 function assertDecorator(expectedName: string, decoratorName: string | undefined) {
   assert(
     decoratorName === expectedName,
-    `Method was decorated with ${decoratorName}, expected ${expectedName}`,
+    `Expected decorator ${expectedName}, got ${decoratorName}`,
   );
 }
 
-function commonCommand(
-  command: Pick<Command, "title" | "icon" | "category" | "enablement">,
-  metadata: Metadata | undefined,
+/** "when" is merged differently - instead of overriding we apply "and" */
+function mergeMetadata<M1 extends BaseMetadata, M2 extends BaseMetadata>(
+  baseMetadata?: M1,
+  metadata?: M2,
 ) {
   return {
-    category: command.category ?? metadata?.category,
-    ...pick(command, "title", "icon", "enablement"),
-  };
+    ...baseMetadata,
+    ...metadata,
+    when: When.combine(baseMetadata?.when, metadata?.when),
+  } as unknown as M1 & M2;
+}
+
+function commonCommand(metadata: BaseCommandMetadata) {
+  return pick(metadata, "category", "title", "icon", "enablement");
 }
 
 function wrapStaticMethod(method: Function, constructor: Function) {
@@ -470,11 +480,16 @@ function wrapInstanceMethod(method: Function) {
   return (item: any) => method.call(item);
 }
 
-function commandName(metadata: Metadata, methodName: string) {
+function commandName(
+  metadata: BaseCommandMetadata,
+  defaultInfix: string | undefined,
+  defaultSuffix: string,
+) {
+  if (metadata.name) return metadata.name;
   const words: string[] = [assertCommandPrefix(metadata)];
-  const suffix = metadata.commandSuffix;
-  if (suffix) words.push(suffix);
-  words.push(methodName);
+  const infix = metadata.nameInfix === null ? undefined : (metadata.nameInfix ?? defaultInfix);
+  if (infix) words.push(infix);
+  words.push(defaultSuffix);
   return words.join(".");
 }
 
@@ -500,22 +515,35 @@ function addCommand<C>(command: C, decoratorName: string, staticMethod: boolean)
   };
 }
 
-function makeCommands<C>(
-  metadata: Metadata | undefined,
+function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseCommandMetadata>(
+  classMetadata: ClsMd | undefined,
   staticMethod: boolean,
-  makeFn: (args: MakeCommandArgs<C>) => Command,
+  decoratorName: string,
+  makeFn: (args: MakeCommandArgs<CmdMd>) => Command,
 ) {
   return (target: any) => {
     const constructor = target as Function & {
-      [METADATA]?: Metadata;
+      [METADATA]?: ClsMd;
+      [DECORATOR_NAME]?: string;
       prototype: Function;
       [COUNTER]?: number;
       [methodName: string]: Function & { [COMMAND]?: Command };
     };
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
     const baseConstructor = Object.getPrototypeOf(constructor.prototype)?.constructor;
-    metadata = { ...(baseConstructor ? getMetadata(baseConstructor) : undefined), ...metadata };
-    constructor[METADATA] = metadata;
+    classMetadata = { ...classMetadata } as ClsMd;
+    if (baseConstructor) {
+      // verify that base class is decorated with same decorator
+      const baseMetadata = getMetadata(baseConstructor) as ClsMd | undefined;
+      if (baseMetadata) {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access
+        assertDecorator(decoratorName, baseConstructor[DECORATOR_NAME]);
+        classMetadata = mergeMetadata(baseMetadata, classMetadata);
+      }
+    }
+
+    constructor[METADATA] = classMetadata;
+    constructor[DECORATOR_NAME] = decoratorName;
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const methodObj = staticMethod ? constructor : constructor.prototype;
@@ -527,25 +555,27 @@ function makeCommands<C>(
         | undefined
         | (Function & { [COMMAND]?: Command; [DECORATOR_NAME]?: string });
       if (!method) continue;
-      const decCommand = method[COMMAND];
+      const cmdMetadata = method[COMMAND] as unknown as CmdMd | undefined;
       const decoratorName = method[DECORATOR_NAME];
-      if (!decCommand) continue;
+      if (!cmdMetadata) continue;
 
       assert(typeof method === "function", "Not a method");
 
       /**
        * This counts accross class hierarchies, to make sure that subclass's commands will be
        * ordered after superclass's
+       *
+       * IMPROVE: instead of counter per hierarchy, use counter per menu type per group
        */
       let counter = constructor[COUNTER];
       if (counter === undefined) counter = 0;
       else counter++;
       constructor[COUNTER] = counter;
 
+      const metadata = mergeMetadata(classMetadata, cmdMetadata);
       try {
         defineCommands(
           makeFn({
-            command: decCommand as C,
             metadata,
             constructor,
             className,
@@ -566,109 +596,120 @@ function makeCommands<C>(
 }
 
 function makeViewItemCommand({
-  command,
   metadata,
   className,
   method,
   methodName,
   counter,
   decoratorName,
-}: MakeCommandArgs<ViewItemCommandInfo>): Command {
-  const menuWhen = When.and(
+}: MakeCommandArgs<ViewItemCommandMetadata>): Command {
+  const menuWhen = When.combine(
     When.view.equals(assertViewId(metadata)),
-    metadata.viewItemId ? When.viewItem.equals(metadata.viewItemId) : When.True,
-    metadata.when ?? When.True,
+    metadata.viewItemId ? When.viewItem.equals(metadata.viewItemId) : undefined,
   );
   assertDecorator(ViewItemCommand.name, decoratorName);
   return {
-    ...commonCommand(command, metadata),
-    command:
-      command.command ??
-      [
-        assertCommandPrefix(metadata),
-        metadata.viewItemId ?? lowerCaseFirstLetter(className),
-        methodName,
-      ].join("."),
+    ...commonCommand(metadata),
+    // IDEA: consider making default `<viewId>.<viewItemId>`
+    name: commandName(metadata, metadata.viewItemId ?? lowerCaseFirstLetter(className), methodName),
     callback: wrapInstanceMethod(method),
     commandPallete: false,
     menus: {
       [Menu.VIEW_ITEM_CONTEXT]: {
-        group: addGroupOrder(
-          command.group ?? (command.icon !== undefined ? Group.INLINE : "menu"),
-          counter,
-        ),
-        when: When.and(menuWhen, command.when ?? When.True),
+        group: addGroupOrder((metadata.group ?? metadata.icon) ? Group.INLINE : "menu", counter),
+        when: When.combine(menuWhen, metadata.when),
       },
     },
   };
 }
 
 function makeCommentCommand({
-  command,
   metadata,
   method,
   methodName,
   counter,
   decoratorName,
-}: MakeCommandArgs<CommentCommandInfo>): Command {
+}: MakeCommandArgs<CommentCommandMetadata>): Command {
   assertDecorator(CommentCommand.name, decoratorName);
   return {
-    ...commonCommand(command, metadata),
-    command: command.command ?? [assertCommandPrefix(metadata), "comment", methodName].join("."),
+    ...commonCommand(metadata),
+    name: commandName(metadata, "comment", methodName),
     callback: wrapInstanceMethod(method),
     commandPallete: false,
     menus: {
-      [command.menu]: {
-        group: addGroupOrder(
-          command.group ?? (command.icon !== undefined ? "inline" : undefined),
-          counter,
-        ),
-        when: When.and(
-          When.commentController.equals(assertCommentControllerId(metadata)),
-          command.when ?? When.True,
-        ),
-      },
+      [metadata.menu ?? (metadata.icon ? Menu.COMMENT_TITLE : Menu.COMMENT_THREAD_COMMENT_CONTEXT)]:
+        {
+          group: addGroupOrder(
+            metadata.group ?? (metadata.icon ? Group.INLINE : undefined),
+            counter,
+          ),
+          when: When.combine(
+            When.commentController.equals(assertCommentControllerId(metadata)),
+            metadata.when,
+          ),
+        },
     },
   };
 }
 
 function makeGlobalCommand({
-  command,
   metadata,
   constructor,
   method,
   methodName,
   decoratorName,
-}: MakeCommandArgs<GlobalCommandInfo>): Command {
+  counter,
+}: MakeCommandArgs<GlobalCommandMetadata>): Command {
   assertDecorator(GlobalCommand.name, decoratorName);
   return {
-    ...commonCommand(command, metadata),
-    ...pick(command, "commandPallete", "menus"),
-    command: command.command ?? commandName(metadata, methodName),
+    ...commonCommand(metadata),
+    ...pick(metadata, "commandPallete"),
+    // combine command's and menu item's when clauses
+    menus: metadata.menus
+      ? mapValues(
+          metadata.menus as Required<typeof metadata.menus>,
+          (menu, item) =>
+            ({
+              group: addGroupOrder(
+                item.group ??
+                  (metadata.icon
+                    ? menu === Menu.EDITOR_TITLE
+                      ? Group.NAVIGATION
+                      : undefined
+                    : undefined),
+                counter,
+              ),
+              when: When.combine(metadata.when, item.when),
+            }) satisfies MenuItem,
+        )
+      : undefined,
+    name: commandName(metadata, undefined /* infix */, methodName),
     callback: wrapStaticMethod(method, constructor),
   };
 }
 
 function makeViewCommand({
-  command,
   constructor,
   metadata,
   methodName,
   method,
   counter,
   decoratorName,
-}: MakeCommandArgs<DecoratedViewCommand>): Command {
+}: MakeCommandArgs<ViewCommandMetadata>): Command {
   assertDecorator(ViewCommand.name, decoratorName);
-  const group = command.group ?? (command.icon ? "navigation" : "_default");
-  const when = When.and(When.view.equals(assertViewId(metadata)), command.when ?? When.True);
+  const viewId = assertViewId(metadata);
+  const when = When.combine(When.view.equals(viewId), metadata.when);
   return {
-    ...commonCommand(command, metadata),
-    command: command.command ?? commandName(metadata, methodName),
-    commandPallete: command.commandPallete ?? metadata.commandPallete ?? false,
+    ...commonCommand(metadata),
+    name: commandName(metadata, viewId, methodName),
+    commandPallete: metadata.commandPallete ?? false,
     menus: {
       [Menu.VIEW_TITLE]: {
-        group: addGroupOrder(group, counter),
-        when: when,
+        group: addGroupOrder(
+          metadata.group ?? (metadata.icon ? Group.NAVIGATION : undefined),
+          counter,
+        ),
+        when,
       },
     },
     callback: wrapStaticMethod(method, constructor),
@@ -676,31 +717,28 @@ function makeViewCommand({
 }
 
 function makeCommentThreadCommand({
-  command,
   metadata,
   methodName,
   method,
   counter,
   decoratorName,
-}: MakeCommandArgs<CommentThreadCommandInfo>): Command {
+}: MakeCommandArgs<CommentThreadCommandMetadata>): Command {
   assertDecorator(CommentThreadCommand.name, decoratorName);
   const menus = {
-    [command.menu ?? (command.icon ? Menu.COMMENT_THREAD_TITLE : Menu.COMMENT_THREAD_CONTEXT)]: {
-      // if group is given and has '@' in it then just use it
-      // otherwise append method counter
-      group: addGroupOrder(command.group, counter),
-      when: When.and(
+    // IMPROVE: add `forceTitle` boolean property instead of explicit menu
+    [metadata.menu ?? (metadata.icon ? Menu.COMMENT_THREAD_TITLE : Menu.COMMENT_THREAD_CONTEXT)]: {
+      // group is not required but is used for ordering
+      group: addGroupOrder(metadata.group ?? "title", counter),
+      when: When.combine(
         When.commentController.equals(assertCommentControllerId(metadata)),
-        command.when ?? When.True,
-        metadata.when ?? When.True,
+        metadata.when,
       ),
     },
   };
 
   return {
-    ...commonCommand(command, metadata),
-    command:
-      command.command ?? [assertCommandPrefix(metadata), "commentThread", methodName].join("."),
+    ...commonCommand(metadata),
+    name: commandName(metadata, "commentThread", methodName),
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument
     callback: (item) => method.call(commentThreadGetBackReference(item)),
     commandPallete: false,
