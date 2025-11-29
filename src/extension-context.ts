@@ -1,6 +1,7 @@
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import type { ExtensionContext as VsCodeExtensionContext } from "vscode";
 import * as vscode from "vscode";
+import type { ExtensionManifest } from "./extensions";
 
 export { VsCodeExtensionContext as ExtensionContext };
 
@@ -24,5 +25,9 @@ export namespace ExtensionContext {
   export function set(context: vscode.ExtensionContext | undefined) {
     assert(currentContext === undefined, "Extension context already set");
     currentContext = context;
+  }
+
+  export function packageJSON() {
+    return get().extension.packageJSON as ExtensionManifest;
   }
 }
