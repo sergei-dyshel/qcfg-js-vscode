@@ -24,7 +24,7 @@ class Literal<T extends number | string> implements Operand {
   }
 }
 
-class Context implements Operand {
+export class Context implements Operand {
   constructor(readonly key: string) {}
   toString() {
     return this.key;
@@ -138,7 +138,7 @@ class Not extends Clause {
   }
 }
 
-class BooleanContext extends Clause {
+export class BooleanContext extends Clause {
   constructor(private key: string) {
     super();
   }

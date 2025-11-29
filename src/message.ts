@@ -60,7 +60,7 @@ export function askModal<T extends readonly string[]>(
 
 export async function confirmWithConfig(
   message: string,
-  property: Config.Property<typeof Config.confirmSchema>,
+  property: Config.PropertyObject<typeof Config.confirmSchema>,
   modal = false,
 ): Promise<boolean> {
   switch (property.get()) {
