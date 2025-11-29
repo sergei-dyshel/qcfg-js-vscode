@@ -210,3 +210,19 @@ export async function expandUnresolvedComments() {
 export async function collapseAllComments() {
   await commands.executeCommand("workbench.action.collapseAllComments");
 }
+
+/** Copied from `preferences.contribution.ts` */
+
+interface IOpenSettingsActionOptions {
+  openToSide?: boolean;
+  query?: string;
+  revealSetting?: {
+    key: string;
+    edit?: boolean;
+  };
+  focusSearch?: boolean;
+}
+
+export async function openSettings(options?: string | IOpenSettingsActionOptions) {
+  return commands.executeCommand("workbench.action.openSettings", options);
+}
