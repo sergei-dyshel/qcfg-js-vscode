@@ -75,6 +75,7 @@ export namespace BuiltinIcon {
   export const SAVE = new Icon("save");
   export const FILTER = new Icon("filter");
   export const FOLDER_LIBRARY = new Icon("folder-library");
+  export const SYNC = new Icon("sync");
 }
 
 export class FontIcon extends Icon {
