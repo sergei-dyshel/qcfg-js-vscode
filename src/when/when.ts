@@ -161,6 +161,10 @@ export class UserBooleanContext extends BooleanContext {
   async set(value = true) {
     await this.context.set(value);
   }
+
+  async unset() {
+    await this.context.set(false);
+  }
 }
 
 export function and(...clauses: readonly (Clause | boolean)[]): Clause {
@@ -231,6 +235,9 @@ export const inMultiDiffEditor = activeEditor.equals("multiDiffEditor");
 
 export const fileResourceScheme = resourceScheme.equals("file");
 export const remoteResourceScheme = resourceScheme.equals("vscode-remote");
+
+/** Extension is running in development mode */
+export const isDevelopment = new BooleanContext("isDevelopment");
 
 export type CommentThread = ValueOf<typeof CommentThread>;
 

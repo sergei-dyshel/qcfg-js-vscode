@@ -22,6 +22,7 @@ import {
   type WorkspaceConfiguration,
 } from "vscode";
 import { ExtensionContext } from "../extension-context";
+import { When } from "../when";
 
 /**
  * Configuration property schema.
@@ -199,6 +200,13 @@ export function string(defaultValue: string) {
   return zod.string().default(defaultValue);
 }
 
+/**
+ * Tag to mark "advanced" setting.
+ *
+ * See https://code.visualstudio.com/updates/v1_106#_advanced-vs-code-settings.
+ */
+export const ADVANCED = "advanced";
+
 export const confirmSchema = zod.enum(["always", "never", "ask"]).default("ask");
 
 export function confirm(description: string): Property<typeof confirmSchema> {
@@ -245,6 +253,13 @@ function generatePropertyManifest(property: Property, order: number) {
 type ValueTypeOrDefault<V extends zod.ZodTypeAny> =
   V extends zod.ZodDefault<zod.ZodTypeAny> ? zod.infer<V> : zod.infer<V> | undefined;
 
+type WhenType<S extends zod.ZodTypeAny> =
+  S extends zod.ZodDefault<infer D>
+    ? WhenType<D>
+    : S extends zod.ZodBoolean
+      ? When.BooleanContext
+      : never;
+
 export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   constructor(
     public key: string,
@@ -272,6 +287,23 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   async reset(configurationTarget?: ConfigurationTarget | boolean | null) {
     return workspace.getConfiguration().update(this.key, undefined, configurationTarget);
   }
+
+  /**
+   * "when" clause for config property.
+   *
+   * Currently implemented only for boolean setting as per documentation.
+   */
+  // IMPROVE: looks like it can be used for other settings too
+  get when() {
+    return PropertyObject.when(this.spec.schema, this.key) as WhenType<S>;
+  }
+
+  private static when(schema: any, key: string): When.Context | When.BooleanContext {
+    if (schema instanceof zod.ZodDefault) return this.when(schema._def.innerType, key);
+    if (schema instanceof zod.ZodBoolean) return new When.BooleanContext(`config.${key}`);
+    throw new LoggableError("Can not get when context for schema", { data: [schema] });
+  }
+
   get uri() {
     return Uri.from({ scheme: "vscode", path: `settings/${this.key}` });
   }
