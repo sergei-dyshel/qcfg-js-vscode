@@ -30,8 +30,8 @@ export function getStoragePath(scope: PersistentScope) {
  * activated.
  */
 export class PersistentState<T> implements PersistentStorage<T> {
-  GLOBAL = PersistentScope.GLOBAL;
-  WORKSPACE = PersistentScope.WORKSPACE;
+  static GLOBAL = PersistentScope.GLOBAL;
+  static WORKSPACE = PersistentScope.WORKSPACE;
 
   constructor(
     /** Name of key in persistent storage */
