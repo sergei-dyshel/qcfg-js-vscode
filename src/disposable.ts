@@ -56,3 +56,13 @@ export class ArrayOfDisposables<T> extends Array<T> {
     };
   }
 }
+
+/**
+ * Convert Node 20+ disposable object into VScode-compatible dispose object
+ */
+export class DisposableFromNode implements DisposableLike {
+  constructor(readonly disposable: { [Symbol.dispose]: () => void }) {}
+  dispose() {
+    this.disposable[Symbol.dispose]();
+  }
+}
