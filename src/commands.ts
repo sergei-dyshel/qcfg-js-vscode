@@ -185,12 +185,12 @@ interface BaseCommandMetadata extends BaseMetadata {
 
 interface GlobalMetadata extends BaseMetadata {
   /**
-   * When to show command in the Command Pallete.
+   * When to show command in the Command Palette.
    *
    * By default all non-view commands are shown and view commands are hidden. Use `true/false` to
    * force showing or hidding command.
    */
-  commandPallete?: When.Clause | boolean;
+  commandPalette?: When.Clause | boolean;
 }
 
 export function Global(metadata?: GlobalMetadata) {
@@ -355,17 +355,17 @@ export function generatePackageJson() {
           : command.icon
       : undefined,
   }));
-  const commandPallete = allCommands
+  const commandPalette = allCommands
     .filter(
-      (command) => command.commandPallete !== undefined && !When.isTrue(command.commandPallete),
+      (command) => command.commandPalette !== undefined && !When.isTrue(command.commandPalette),
     )
     .map((command) => ({
       command: command.name,
-      when: String(command.commandPallete!),
+      when: String(command.commandPalette!),
     }));
 
   const menus: Record<string, { command: string; group?: string; when?: string }[]> = {
-    commandPallete,
+    commandPalette,
   };
   for (const command of allCommands) {
     if (command.menus)
@@ -613,7 +613,7 @@ function makeViewItemCommand({
     // IDEA: consider making default `<viewId>.<viewItemId>`
     name: commandName(metadata, metadata.viewItemId ?? lowerCaseFirstLetter(className), methodName),
     callback: wrapInstanceMethod(method),
-    commandPallete: false,
+    commandPalette: false,
     menus: {
       [Menu.VIEW_ITEM_CONTEXT]: {
         group: addGroupOrder((metadata.group ?? metadata.icon) ? Group.INLINE : "menu", counter),
@@ -635,7 +635,7 @@ function makeCommentCommand({
     ...commonCommand(metadata),
     name: commandName(metadata, "comment", methodName),
     callback: wrapInstanceMethod(method),
-    commandPallete: false,
+    commandPalette: false,
     menus: {
       [metadata.menu ?? (metadata.icon ? Menu.COMMENT_TITLE : Menu.COMMENT_THREAD_COMMENT_CONTEXT)]:
         {
@@ -663,7 +663,7 @@ function makeGlobalCommand({
   assertDecorator(GlobalCommand.name, decoratorName);
   return {
     ...commonCommand(metadata),
-    ...pick(metadata, "commandPallete"),
+    ...pick(metadata, "commandPalette"),
     // combine command's and menu item's when clauses
     menus: metadata.menus
       ? mapValues(
@@ -702,7 +702,7 @@ function makeViewCommand({
   return {
     ...commonCommand(metadata),
     name: commandName(metadata, viewId, methodName),
-    commandPallete: metadata.commandPallete ?? false,
+    commandPalette: metadata.commandPalette ?? false,
     menus: {
       [Menu.VIEW_TITLE]: {
         group: addGroupOrder(
@@ -741,7 +741,7 @@ function makeCommentThreadCommand({
     name: commandName(metadata, "commentThread", methodName),
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-argument
     callback: (item) => method.call(commentThreadGetBackReference(item)),
-    commandPallete: false,
+    commandPalette: false,
     menus,
   };
 }
