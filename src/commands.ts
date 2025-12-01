@@ -100,6 +100,12 @@ export interface MenuItem {
   /** When show command in the menu */
   when?: When.Clause;
 
+  /**
+   * Whether command is alternative command (`true`) or a reference to alternative command that is
+   * shown when menu is invoked with "shift/alt".
+   */
+  alt?: Function | true;
+
   // IMPROVE: allow adding submenus (grep vscode/menuExtensionPoints.ts for `submenu`)
 }
 
@@ -370,6 +376,9 @@ export function generatePackageJson() {
   for (const command of allCommands) {
     if (command.menus)
       for (const [menu, item] of objectEntries(command.menus as Required<typeof command.menus>)) {
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+        if (!item) continue;
+
         if (!(menu in menus)) menus[menu] = [];
         menus[menu].push({
           command: command.name,
@@ -391,13 +400,13 @@ const COMMENT_THREAD_BACK_REFERENCE = Symbol(
   "qcfg-js-vscode/commands/comment-thread-back-reference",
 );
 
-/** Store class's static metdata needed for commands */
+/** Store per-class or per-method command metadata */
 const METADATA = Symbol("qcfg-js-vscode/commands/metadata");
 
 /** Store counter for ordering commands inside menu */
 const COUNTER = Symbol("qcfg-js-vscode/commands/counter");
 
-/** Used for storing command info */
+/** Used for storing full command */
 const COMMAND = Symbol("qcfg-js-vscode/commands/command");
 
 /** Store name of decorator used for storing comman info */
@@ -415,7 +424,12 @@ interface MakeCommandArgs<CmdMd> {
   decoratorName?: string;
 }
 
-type Command = WithRequired<GlobalCommandMetadata, "name" | "title"> & { callback: AnyFunction };
+type CommandMenuItem = Omit<MenuItem, "alt"> & { alt?: string };
+
+type Command = WithRequired<Omit<GlobalCommandMetadata, "menus">, "name" | "title"> & {
+  callback: AnyFunction;
+  menus?: Partial<Record<Menu, CommandMenuItem | undefined>>;
+};
 
 const allCommands: Command[] = [];
 
@@ -448,6 +462,9 @@ function assertViewId(metadata: ViewMetadata) {
 }
 
 function assertDecorator(expectedName: string, decoratorName: string | undefined) {
+  if (decoratorName !== expectedName) {
+    throw new Error();
+  }
   assert(
     decoratorName === expectedName,
     `Expected decorator ${expectedName}, got ${decoratorName}`,
@@ -493,7 +510,7 @@ function commandName(
   return words.join(".");
 }
 
-function addCommand<C>(command: C, decoratorName: string, staticMethod: boolean) {
+function addCommand<M>(metadata: M, decoratorName: string, staticMethod: boolean) {
   return (target: any, methodName: string, descriptor: PropertyDescriptor) => {
     // target will be constructor for static methods and prototype for non-static
     if (staticMethod)
@@ -506,13 +523,25 @@ function addCommand<C>(command: C, decoratorName: string, staticMethod: boolean)
     else assert(!(target instanceof Function), `${target.name}.${methodName} must not be static`);
 
     const method = descriptor.value as Function & {
-      [COMMAND]?: typeof command;
+      [METADATA]?: typeof metadata;
       [DECORATOR_NAME]?: string;
     };
     assertInstanceOf(method, Function);
-    method[COMMAND] = command;
+    method[METADATA] = metadata;
     method[DECORATOR_NAME] = decoratorName;
   };
+}
+
+function resolveAltCommand(alt: (Function & { [COMMAND]?: Command }) | undefined, menu: Menu) {
+  if (!alt) return undefined;
+  const command = alt[COMMAND];
+  assertNotNull(command, `Command for ${alt.name} is not yet defined`);
+  const name = command.name;
+  assert(
+    !(command.menus?.[menu] !== undefined),
+    `Alt command ${name} is already included in menu ${menu}`,
+  );
+  return name;
 }
 
 function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseCommandMetadata>(
@@ -527,7 +556,7 @@ function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseComm
       [DECORATOR_NAME]?: string;
       prototype: Function;
       [COUNTER]?: number;
-      [methodName: string]: Function & { [COMMAND]?: Command };
+      [methodName: string]: Function & { [METADATA]?: Command };
     };
     // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access
     const baseConstructor = Object.getPrototypeOf(constructor.prototype)?.constructor;
@@ -550,12 +579,13 @@ function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseComm
     let numMethods = 0;
     const className = constructor.name;
     for (const methodName of Object.getOwnPropertyNames(methodObj)) {
+      if (methodName === "constructor") continue;
       const descriptor = Object.getOwnPropertyDescriptor(methodObj, methodName)!;
       const method = descriptor.value as
         | undefined
-        | (Function & { [COMMAND]?: Command; [DECORATOR_NAME]?: string });
+        | (Function & { [METADATA]?: CmdMd; [DECORATOR_NAME]?: string; [COMMAND]?: Command });
       if (!method) continue;
-      const cmdMetadata = method[COMMAND] as unknown as CmdMd | undefined;
+      const cmdMetadata = method[METADATA];
       const decoratorName = method[DECORATOR_NAME];
       if (!cmdMetadata) continue;
 
@@ -574,17 +604,17 @@ function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseComm
 
       const metadata = mergeMetadata(classMetadata, cmdMetadata);
       try {
-        defineCommands(
-          makeFn({
-            metadata,
-            constructor,
-            className,
-            methodName,
-            method,
-            counter,
-            decoratorName,
-          }),
-        );
+        const command = makeFn({
+          metadata,
+          constructor,
+          className,
+          methodName,
+          method,
+          counter,
+          decoratorName,
+        });
+        method[COMMAND] = command;
+        defineCommands(command);
       } catch (err) {
         const qualName = `${className}.${methodName}`;
         throw CommandsError.wrap(err, `Can not define command for ${qualName}`);
@@ -614,12 +644,19 @@ function makeViewItemCommand({
     name: commandName(metadata, metadata.viewItemId ?? lowerCaseFirstLetter(className), methodName),
     callback: wrapInstanceMethod(method),
     commandPalette: false,
-    menus: {
-      [Menu.VIEW_ITEM_CONTEXT]: {
-        group: addGroupOrder((metadata.group ?? metadata.icon) ? Group.INLINE : "menu", counter),
-        when: When.combine(menuWhen, metadata.when),
-      },
-    },
+    menus:
+      metadata.alt === true
+        ? undefined
+        : {
+            [Menu.VIEW_ITEM_CONTEXT]: {
+              group: addGroupOrder(
+                (metadata.group ?? metadata.icon) ? Group.INLINE : "menu",
+                counter,
+              ),
+              when: When.combine(menuWhen, metadata.when),
+              alt: resolveAltCommand(metadata.alt, Menu.VIEW_ITEM_CONTEXT),
+            },
+          },
   };
 }
 
@@ -631,24 +668,29 @@ function makeCommentCommand({
   decoratorName,
 }: MakeCommandArgs<CommentCommandMetadata>): Command {
   assertDecorator(CommentCommand.name, decoratorName);
+  const menu =
+    metadata.menu ?? (metadata.icon ? Menu.COMMENT_TITLE : Menu.COMMENT_THREAD_COMMENT_CONTEXT);
   return {
     ...commonCommand(metadata),
     name: commandName(metadata, "comment", methodName),
     callback: wrapInstanceMethod(method),
     commandPalette: false,
-    menus: {
-      [metadata.menu ?? (metadata.icon ? Menu.COMMENT_TITLE : Menu.COMMENT_THREAD_COMMENT_CONTEXT)]:
-        {
-          group: addGroupOrder(
-            metadata.group ?? (metadata.icon ? Group.INLINE : undefined),
-            counter,
-          ),
-          when: When.combine(
-            When.commentController.equals(assertCommentControllerId(metadata)),
-            metadata.when,
-          ),
-        },
-    },
+    menus:
+      metadata.alt === true
+        ? undefined
+        : {
+            [menu]: {
+              group: addGroupOrder(
+                metadata.group ?? (metadata.icon ? Group.INLINE : undefined),
+                counter,
+              ),
+              when: When.combine(
+                When.commentController.equals(assertCommentControllerId(metadata)),
+                metadata.when,
+              ),
+              alt: resolveAltCommand(metadata.alt, menu),
+            },
+          },
   };
 }
 
@@ -666,21 +708,22 @@ function makeGlobalCommand({
     ...pick(metadata, "commandPalette"),
     // combine command's and menu item's when clauses
     menus: metadata.menus
-      ? mapValues(
-          metadata.menus as Required<typeof metadata.menus>,
-          (menu, item) =>
-            ({
-              group: addGroupOrder(
-                item.group ??
-                  (metadata.icon
-                    ? menu === Menu.EDITOR_TITLE
-                      ? Group.NAVIGATION
-                      : undefined
-                    : undefined),
-                counter,
-              ),
-              when: When.combine(metadata.when, item.when),
-            }) satisfies MenuItem,
+      ? mapValues(metadata.menus as Required<typeof metadata.menus>, (menu, item) =>
+          item.alt === true
+            ? undefined
+            : ({
+                group: addGroupOrder(
+                  item.group ??
+                    (metadata.icon
+                      ? menu === Menu.EDITOR_TITLE
+                        ? Group.NAVIGATION
+                        : undefined
+                      : undefined),
+                  counter,
+                ),
+                when: When.combine(metadata.when, item.when),
+                alt: resolveAltCommand(item.alt, menu),
+              } satisfies CommandMenuItem),
         )
       : undefined,
     name: commandName(metadata, undefined /* infix */, methodName),
@@ -703,15 +746,19 @@ function makeViewCommand({
     ...commonCommand(metadata),
     name: commandName(metadata, viewId, methodName),
     commandPalette: metadata.commandPalette ?? false,
-    menus: {
-      [Menu.VIEW_TITLE]: {
-        group: addGroupOrder(
-          metadata.group ?? (metadata.icon ? Group.NAVIGATION : undefined),
-          counter,
-        ),
-        when,
-      },
-    },
+    menus:
+      metadata.alt === true
+        ? undefined
+        : {
+            [Menu.VIEW_TITLE]: {
+              group: addGroupOrder(
+                metadata.group ?? (metadata.icon ? Group.NAVIGATION : undefined),
+                counter,
+              ),
+              when,
+              alt: resolveAltCommand(metadata.alt, Menu.VIEW_TITLE),
+            },
+          },
     callback: wrapStaticMethod(method, constructor),
   };
 }
@@ -724,17 +771,23 @@ function makeCommentThreadCommand({
   decoratorName,
 }: MakeCommandArgs<CommentThreadCommandMetadata>): Command {
   assertDecorator(CommentThreadCommand.name, decoratorName);
-  const menus = {
-    // IMPROVE: add `forceTitle` boolean property instead of explicit menu
-    [metadata.menu ?? (metadata.icon ? Menu.COMMENT_THREAD_TITLE : Menu.COMMENT_THREAD_CONTEXT)]: {
-      // group is not required but is used for ordering
-      group: addGroupOrder(metadata.group ?? "title", counter),
-      when: When.combine(
-        When.commentController.equals(assertCommentControllerId(metadata)),
-        metadata.when,
-      ),
-    },
-  };
+  const menu =
+    metadata.menu ?? (metadata.icon ? Menu.COMMENT_THREAD_TITLE : Menu.COMMENT_THREAD_CONTEXT);
+  const menus =
+    metadata.alt === true
+      ? undefined
+      : {
+          // IMPROVE: add `forceTitle` boolean property instead of explicit menu
+          [menu]: {
+            // group is not required but is used for ordering
+            group: addGroupOrder(metadata.group ?? "title", counter),
+            when: When.combine(
+              When.commentController.equals(assertCommentControllerId(metadata)),
+              metadata.when,
+            ),
+            alt: resolveAltCommand(metadata.alt, menu),
+          },
+        };
 
   return {
     ...commonCommand(metadata),
