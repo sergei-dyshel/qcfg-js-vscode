@@ -226,3 +226,7 @@ interface IOpenSettingsActionOptions {
 export async function openSettings(options?: string | IOpenSettingsActionOptions) {
   return commands.executeCommand("workbench.action.openSettings", options);
 }
+
+export async function openDeveloperTools() {
+  return commands.executeCommand("workbench.action.webview.openDeveloperTools");
+}
