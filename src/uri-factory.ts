@@ -1,5 +1,5 @@
+import type { Flat } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
-import type { zod } from "@sergei-dyshel/typescript/zod";
 import jsonStableStringify from "json-stable-stringify";
 import * as vscode from "vscode";
 import { reportErrorsNoRethrow } from "./error-handling";
@@ -7,52 +7,48 @@ import { When } from "./when";
 
 export type FileDecorator<T> = (_: T) => vscode.ProviderResult<vscode.FileDecoration>;
 
-export interface UriFactoryCallbacks<T extends zod.ZodTypeAny> {
-  addToUri?: (data: zod.infer<T>) => { path?: string; authority?: string };
+export interface UriFactoryCallbacks<S extends Flat.Schema> {
+  addToUri?: (data: Flat.Object<S>) => { path?: string; authority?: string };
 }
 
-export class UriFactory<T extends zod.ZodTypeAny> {
+export class UriFactory<S extends Flat.Schema> {
   constructor(
     public readonly scheme: string,
-    private readonly querySchema: T,
-    protected readonly callbacks?: UriFactoryCallbacks<T>,
+    private readonly querySchema: Flat.Class<S>,
+    protected readonly callbacks?: UriFactoryCallbacks<S>,
   ) {}
 
   handles(uri: vscode.Uri) {
     return uri.scheme === this.scheme;
   }
 
-  createUri(data: zod.infer<T>): vscode.Uri {
+  createUri(data: Flat.Object<S>): vscode.Uri {
     const query = jsonStableStringify(this.querySchema.parse(data));
     let uri = vscode.Uri.from({ scheme: this.scheme, query });
     if (this.callbacks?.addToUri) uri = uri.with(this.callbacks.addToUri(data));
     return uri;
   }
 
-  parseUri(uri: vscode.Uri): zod.infer<T> {
+  parseUri(uri: vscode.Uri): Flat.Object<S> {
     assert(this.handles(uri), `Unexpected URI scheme: expected ${this.scheme}, got ${uri.scheme}`);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-    return this.querySchema.parse(JSON.parse(uri.query)) as zod.infer<T>;
+    return this.querySchema.parse(JSON.parse(uri.query) as Flat.Object<S>);
   }
 
   get whenResourceScheme() {
     return When.resourceScheme.equals(this.scheme);
   }
 
-  equal(s1: zod.infer<T>, s2: zod.infer<T>) {
-    return (
-      jsonStableStringify(this.querySchema.parse(s1)) ===
-      jsonStableStringify(this.querySchema.parse(s2))
-    );
+  equal(s1: Flat.Object<S>, s2: Flat.Object<S>) {
+    return this.querySchema.equal(s1, s2);
   }
 }
 
-interface FileSystemProviderCallbacks<T extends zod.ZodTypeAny> extends UriFactoryCallbacks<T> {
-  readFile: (data: zod.infer<T>) => Uint8Array | Thenable<Uint8Array>;
+interface FileSystemProviderCallbacks<S extends Flat.Schema> extends UriFactoryCallbacks<S> {
+  readFile: (data: Flat.Object<S>) => Uint8Array | Thenable<Uint8Array>;
 }
 
-export class FileSystemProvider<T extends zod.ZodTypeAny>
-  extends UriFactory<T>
+export class FileSystemProvider<S extends Flat.Schema>
+  extends UriFactory<S>
   implements vscode.FileSystemProvider
 {
   protected onDidChangeFileEmitter = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
@@ -60,13 +56,13 @@ export class FileSystemProvider<T extends zod.ZodTypeAny>
 
   constructor(
     scheme: string,
-    querySchema: T,
-    protected override readonly callbacks: FileSystemProviderCallbacks<T>,
+    querySchema: Flat.Class<S>,
+    protected override readonly callbacks: FileSystemProviderCallbacks<S>,
   ) {
     super(scheme, querySchema, callbacks);
   }
 
-  read(data: zod.infer<T>) {
+  read(data: Flat.Object<S>) {
     return this.callbacks.readFile(data);
   }
 
@@ -140,17 +136,17 @@ export class FileSystemProvider<T extends zod.ZodTypeAny>
   }
 }
 
-interface FileDecorationProviderCallbacks<T extends zod.ZodTypeAny> extends UriFactoryCallbacks<T> {
-  decorate: FileDecorator<zod.infer<T>>[];
+interface FileDecorationProviderCallbacks<S extends Flat.Schema> extends UriFactoryCallbacks<S> {
+  decorate: FileDecorator<Flat.Object<S>>[];
 }
 
-export class UriDecorationProvider<T extends zod.ZodTypeAny> extends UriFactory<T> {
+export class UriDecorationProvider<S extends Flat.Schema> extends UriFactory<S> {
   protected onDidChangeEmitter = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
 
   constructor(
     scheme: string,
-    querySchema: T,
-    protected override readonly callbacks: FileDecorationProviderCallbacks<T>,
+    querySchema: Flat.Class<S>,
+    protected override readonly callbacks: FileDecorationProviderCallbacks<S>,
   ) {
     super(scheme, querySchema, callbacks);
   }
@@ -170,7 +166,7 @@ export class UriDecorationProvider<T extends zod.ZodTypeAny> extends UriFactory<
     );
   }
 
-  didChange(...datas: zod.infer<T>[]) {
+  didChange(...datas: Flat.Object<S>[]) {
     this.onDidChangeEmitter.fire(datas.map((data) => this.createUri(data)));
   }
 }
