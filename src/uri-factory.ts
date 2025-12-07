@@ -1,75 +1,52 @@
 import type { Flat } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
-import jsonStableStringify from "json-stable-stringify";
+import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import * as vscode from "vscode";
 import { reportErrorsNoRethrow } from "./error-handling";
 import { When } from "./when";
 
 export type FileDecorator<T> = (_: T) => vscode.ProviderResult<vscode.FileDecoration>;
 
-export interface UriFactoryCallbacks<S extends Flat.Schema> {
-  addToUri?: (data: Flat.Object<S>) => { path?: string; authority?: string };
-}
-
 export class UriFactory<S extends Flat.Schema> {
   constructor(
     public readonly scheme: string,
     private readonly querySchema: Flat.Class<S>,
-    protected readonly callbacks?: UriFactoryCallbacks<S>,
+    private dataToPath?: (data: Flat.Object<S>) => string,
   ) {}
 
-  handles(uri: vscode.Uri) {
-    return uri.scheme === this.scheme;
+  create(data: Flat.Object<S>): vscode.Uri {
+    const query = this.querySchema.stringify(data);
+    return vscode.Uri.from({ scheme: this.scheme, query, path: this.dataToPath?.(data) });
   }
 
-  createUri(data: Flat.Object<S>): vscode.Uri {
-    const query = jsonStableStringify(this.querySchema.parse(data));
-    let uri = vscode.Uri.from({ scheme: this.scheme, query });
-    if (this.callbacks?.addToUri) uri = uri.with(this.callbacks.addToUri(data));
-    return uri;
-  }
-
-  parseUri(uri: vscode.Uri): Flat.Object<S> {
-    assert(this.handles(uri), `Unexpected URI scheme: expected ${this.scheme}, got ${uri.scheme}`);
+  parse(uri: vscode.Uri): Flat.Object<S> {
+    assert(
+      uri.scheme === this.scheme,
+      `Unexpected URI scheme: expected ${this.scheme}, got ${uri.scheme}`,
+    );
     return this.querySchema.parse(JSON.parse(uri.query) as Flat.Object<S>);
   }
 
   get whenResourceScheme() {
     return When.resourceScheme.equals(this.scheme);
   }
-
-  equal(s1: Flat.Object<S>, s2: Flat.Object<S>) {
-    return this.querySchema.equal(s1, s2);
-  }
 }
 
-interface FileSystemProviderCallbacks<S extends Flat.Schema> extends UriFactoryCallbacks<S> {
-  readFile: (data: Flat.Object<S>) => Uint8Array | Thenable<Uint8Array>;
-}
-
-export class FileSystemProvider<S extends Flat.Schema>
-  extends UriFactory<S>
+export class ReadOnlyFileSystemProvider<S extends Flat.Schema>
   implements vscode.FileSystemProvider
 {
   protected onDidChangeFileEmitter = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   protected generation = 0;
 
   constructor(
-    scheme: string,
-    querySchema: Flat.Class<S>,
-    protected override readonly callbacks: FileSystemProviderCallbacks<S>,
-  ) {
-    super(scheme, querySchema, callbacks);
-  }
-
-  read(data: Flat.Object<S>) {
-    return this.callbacks.readFile(data);
-  }
+    readonly uri: UriFactory<S>,
+    readonly read: (data: Flat.Object<S>) => Awaitable<Uint8Array>,
+  ) {}
 
   register() {
     return vscode.Disposable.from(
       this.onDidChangeFileEmitter,
-      vscode.workspace.registerFileSystemProvider(this.scheme, this, {
+      vscode.workspace.registerFileSystemProvider(this.uri.scheme, this, {
         isCaseSensitive: true,
         isReadonly: true,
       }),
@@ -92,7 +69,7 @@ export class FileSystemProvider<S extends Flat.Schema>
   }
 
   readFile(uri: vscode.Uri) {
-    const data = this.parseUri(uri);
+    const data = this.uri.parse(uri);
     return this.read(data);
   }
 
@@ -133,41 +110,6 @@ export class FileSystemProvider<S extends Flat.Schema>
     _options: { readonly overwrite: boolean },
   ): void | Thenable<void> {
     throw new Error("Method not implemented.");
-  }
-}
-
-interface FileDecorationProviderCallbacks<S extends Flat.Schema> extends UriFactoryCallbacks<S> {
-  decorate: FileDecorator<Flat.Object<S>>[];
-}
-
-export class UriDecorationProvider<S extends Flat.Schema> extends UriFactory<S> {
-  protected onDidChangeEmitter = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
-
-  constructor(
-    scheme: string,
-    querySchema: Flat.Class<S>,
-    protected override readonly callbacks: FileDecorationProviderCallbacks<S>,
-  ) {
-    super(scheme, querySchema, callbacks);
-  }
-
-  register() {
-    return vscode.Disposable.from(
-      this.onDidChangeEmitter,
-      ...this.callbacks.decorate.map((decorate) =>
-        vscode.window.registerFileDecorationProvider({
-          onDidChangeFileDecorations: this.onDidChangeEmitter.event,
-          provideFileDecoration: (uri: vscode.Uri, _token: vscode.CancellationToken) => {
-            if (uri.scheme !== this.scheme) return;
-            return decorate(this.parseUri(uri));
-          },
-        }),
-      ),
-    );
-  }
-
-  didChange(...datas: Flat.Object<S>[]) {
-    this.onDidChangeEmitter.fire(datas.map((data) => this.createUri(data)));
   }
 }
 
