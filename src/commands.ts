@@ -650,7 +650,7 @@ function makeViewItemCommand({
         : {
             [Menu.VIEW_ITEM_CONTEXT]: {
               group: addGroupOrder(
-                (metadata.group ?? metadata.icon) ? Group.INLINE : "menu",
+                metadata.group ?? (metadata.icon ? Group.INLINE : "menu"),
                 counter,
               ),
               when: When.combine(menuWhen, metadata.when),
