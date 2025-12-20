@@ -27,6 +27,10 @@ export class UriFactory<S extends Flat.Schema> {
     return this.querySchema.parse(JSON.parse(uri.query) as Flat.Object<S>);
   }
 
+  match(data: unknown): data is Flat.Object<S> {
+    return this.querySchema.match(data);
+  }
+
   get whenResourceScheme() {
     return When.resourceScheme.equals(this.scheme);
   }
