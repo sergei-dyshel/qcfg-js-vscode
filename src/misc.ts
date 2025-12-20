@@ -82,3 +82,9 @@ const gitQuerySchema = Flat.create({
 });
 
 export const gitUri = new UriFactory("git", gitQuerySchema);
+
+const gitlensQuerySchema = Flat.create({
+  ref: String,
+});
+
+export const gitlensUri = new UriFactory("gitlens", gitlensQuerySchema);
