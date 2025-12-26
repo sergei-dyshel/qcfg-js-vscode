@@ -1,5 +1,5 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
-import type { Arrayable } from "@sergei-dyshel/typescript/types";
+import { isConstructor, type Arrayable } from "@sergei-dyshel/typescript/types";
 import {
   commands,
   TabInputText,
@@ -28,8 +28,12 @@ export type TabInputClass =
   | typeof TabInputNotebookDiff
   | typeof TabInputTerminal;
 
-function tabInputMatches(tab: Tab, tabInputClass: Arrayable<TabInputClass>) {
-  for (const cls of normalizeArray(tabInputClass)) if (tab.input instanceof cls) return true;
+export type FindTabPredicate = NonNullable<Arrayable<TabInputClass>> | ((_: Tab) => boolean);
+
+export function tabMatches(tab: Tab, predicate: FindTabPredicate) {
+  if (typeof predicate === "function" && !isConstructor(predicate))
+    return (predicate as (_: Tab) => boolean)(tab);
+  for (const cls of normalizeArray(predicate)) if (tab.input instanceof cls) return true;
   return false;
 }
 
@@ -39,10 +43,17 @@ function tabInputMatches(tab: Tab, tabInputClass: Arrayable<TabInputClass>) {
  * @param toTheSide Always return group to the side of the active one (will split if needed)
  */
 export async function findTabGroup(
-  tabInputClass: Arrayable<TabInputClass>,
+  predicate: FindTabPredicate,
   toTheSide = false,
 ): Promise<TabGroup | undefined> {
   const tabGroups = window.tabGroups.all;
+  const activeTabGroup = window.tabGroups.activeTabGroup;
+
+  // return current active tabgroup if its active tab matches predicate
+  if (activeTabGroup.activeTab && tabMatches(activeTabGroup.activeTab, predicate))
+    return activeTabGroup;
+
+  // if only one tabgroup exists, split it
   if (tabGroups.length === 1) {
     if (toTheSide) {
       await commands.executeCommand("workbench.action.splitEditorRight");
@@ -50,14 +61,17 @@ export async function findTabGroup(
     }
     return tabGroups[0];
   }
-  const activeTabGroup = window.tabGroups.activeTabGroup;
-  if (activeTabGroup.activeTab && tabInputMatches(activeTabGroup.activeTab, tabInputClass))
-    return activeTabGroup;
+
+  // return any other tabgroup whose active tab matches predicate
   for (const tabGroup of tabGroups) {
-    if (!tabGroup.activeTab) continue;
-    if (toTheSide && tabGroup !== activeTabGroup) return tabGroup;
-    if (tabInputMatches(tabGroup.activeTab, tabInputClass)) return tabGroup;
+    if (tabGroup.activeTab && tabMatches(tabGroup.activeTab, predicate)) return tabGroup;
   }
+
+  // return any other tabgroup, there should be at least one
+  if (toTheSide) {
+    for (const tabGroup of tabGroups) if (tabGroup !== activeTabGroup) return tabGroup;
+  }
+
   return;
 }
 
