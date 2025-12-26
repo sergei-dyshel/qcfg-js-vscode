@@ -42,18 +42,23 @@ export interface TreeNode {
   /**
    * Same as {@link TreeDataProvider.getTreeItem}
    *
-   * Should not provide {@link TreeItem.checkboxState}, instead use {@link TreeNode.getChecked}
+   * If {@link TreeItem.checkboxState} is not provided, {@link TreeNode.getChecked} will be called
+   * too.
    */
   getTreeItem(): Awaitable<TreeItem>;
   /** Called when node is selected */
   onSelected?(): void;
+
   /**
-   * Called together with {@link TreeNode.getTreeItem getTreeItem} to augment TreeItem with checkbox
-   * state
+   * Provide checkbox state when note (TreeItem) is created/updated.
+   *
+   * NOTE: Only called if {@link TreeItem.checkboxState} is not defined by
+   * {@link TreeNode.getTreeItem getTreeItem}.
    */
   getChecked?(): Awaitable<boolean>;
-  /** Called when node checkbox state changes */
+  /** Called when user changes checkbox state (but not on programmatic changes). */
   onChecked?(checked: boolean): void;
+
   /** Called when node starts dragging, returns whether node can be dragged */
   onDrag?(): boolean;
   /**
@@ -143,6 +148,11 @@ export class StaticCheckBoxTreeNode extends StaticTreeNode {
     this.onChecked = params.onChecked;
   }
 
+  /**
+   * Property to use for programmatically changing checkbox state.
+   *
+   * {@link StaticCheckBoxTreeNode.onChecked} callback is not called.
+   */
   get checked() {
     return this.treeItem.checkboxState === TreeItemCheckboxState.Checked;
   }
@@ -154,6 +164,7 @@ export class StaticCheckBoxTreeNode extends StaticTreeNode {
   }
 }
 
+// REFACTOR: move to Tree
 export function newTreeItem(
   params: (WithRequired<TreeItem, "label"> | WithRequired<TreeItem, "resourceUri">) & {
     /** Shortcut for setting {@link TreeItem.collapsibleState} */
@@ -178,6 +189,9 @@ export function newTreeItem(
   return treeItem;
 }
 
+/**
+ * Group of checkbox tree nodes where only one of them can be checked at the same time.
+ */
 export class RadioBoxGroup<T extends TreeNode> {
   readonly nodes: T[] = [];
 
@@ -203,7 +217,7 @@ export class RadioBoxGroup<T extends TreeNode> {
     const prev = this.checked;
     this.checked_ = node;
 
-    // update will call onChecked which will provide updated value
+    // update will call getChecked which will provide updated value
     Tree.dataChanged(prev);
     Tree.dataChanged(node);
   }
