@@ -19,6 +19,7 @@ import {
   TreeItemCheckboxState,
   TreeItemCollapsibleState,
   type TreeView,
+  type TreeViewOptions,
   type TreeViewSelectionChangeEvent,
   type Uri,
   window,
@@ -271,11 +272,15 @@ export class Tree<T extends TreeNode = TreeNode>
 
   createView(
     viewId: string,
-    options?: { allowDragAndDrop?: boolean; decorationNames?: readonly string[] },
+    options?: Pick<TreeViewOptions<void>, "manageCheckboxStateManually"> & {
+      allowDragAndDrop?: boolean;
+      decorationNames?: readonly string[];
+    },
   ) {
     this.viewId = viewId;
     this.logger = new InstanceLogger(viewId, { parent: logger });
     this.treeView = window.createTreeView<T>(viewId, {
+      ...options,
       treeDataProvider: this,
       dragAndDropController: options?.allowDragAndDrop ? this : undefined,
     });
