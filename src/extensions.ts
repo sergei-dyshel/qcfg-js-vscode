@@ -1,7 +1,7 @@
 import type { PackageJson } from "@sergei-dyshel/node";
 import { exists, PathWatcher } from "@sergei-dyshel/node/filesystem";
 import { ModuleLogger } from "@sergei-dyshel/node/logging";
-import { escapeRegExp, type DisposableLike } from "@sergei-dyshel/typescript";
+import type { DisposableLike } from "@sergei-dyshel/typescript";
 import {
   filterNonNull,
   lessCompare,
@@ -39,6 +39,9 @@ export namespace Extensions {
   /**
    * Similar to {@link extensions.all} but returns ALL installed extensions, including new versions
    * etc.
+   *
+   * This is done by iterating over directories with extensions installed and scanning
+   * `package.json` files.
    */
   export async function listInstalled() {
     const roots = listRoots();
@@ -90,7 +93,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
   private async watch() {
     for (const root of Extensions.listRoots()) {
       this.watchers.push(
-        new PathWatcher(root, this.callback.bind(this), { persistent: false, recursive: true }),
+        new PathWatcher(root, this.callback.bind(this), { persistent: true, recursive: false }),
       );
       logger.debug(`Detected extensions root: ${root}`);
     }
@@ -100,10 +103,8 @@ export class ExtensionUpdateChecker implements DisposableLike {
   }
 
   private callback(event: fs.WatchEventType, path: string | null) {
-    const regexp = new RegExp(`${escapeRegExp(this.extension.id)}-\\d+\\.\\d+\\.\\d+`, "i");
-    if (path && !path.match(regexp)) return;
+    logger.debug(`Detected change (${event}) in root path: ${path}`);
 
-    logger.debug(`Detected path ${event}: ${path}`);
     if (this.timeout) clearTimeout(this.timeout);
     this.timeout = setTimeout(() => {
       void this.check();
