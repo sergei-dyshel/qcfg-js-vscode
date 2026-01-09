@@ -1,6 +1,7 @@
 import type { PackageJson } from "@sergei-dyshel/node";
 import { exists, PathWatcher } from "@sergei-dyshel/node/filesystem";
 import { ModuleLogger } from "@sergei-dyshel/node/logging";
+import { pathJoin } from "@sergei-dyshel/node/path";
 import type { DisposableLike } from "@sergei-dyshel/typescript";
 import {
   filterNonNull,
@@ -93,7 +94,11 @@ export class ExtensionUpdateChecker implements DisposableLike {
   private async watch() {
     for (const root of Extensions.listRoots()) {
       this.watchers.push(
-        new PathWatcher(root, this.callback.bind(this), { persistent: true, recursive: false }),
+        new PathWatcher(
+          root,
+          (event, path) => this.callback(event, path ? pathJoin(root, path) : root),
+          { persistent: true, recursive: false },
+        ),
       );
       logger.debug(`Detected extensions root: ${root}`);
     }
