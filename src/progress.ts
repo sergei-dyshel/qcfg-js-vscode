@@ -77,7 +77,7 @@ export class Progress {
     const newPercentage = this.nrFinished / (nrPending + this.nrFinished);
     const message =
       this.pending.size === 1
-        ? (this.pending.entries().next().value as [number, string])[1]
+        ? this.pending.entries().next().value![1]
         : `${this.nrFinished}/${nrPending + this.nrFinished}`;
     this.progress.report({
       message,
