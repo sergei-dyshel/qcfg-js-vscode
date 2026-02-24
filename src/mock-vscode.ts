@@ -11,8 +11,8 @@ export enum TreeItemCollapsibleState {
   EXPANDED = 0,
 }
 
-export namespace workspace {
-  export const fs = undefined;
+export class workspace {
+  fs = undefined;
 }
 
 export class Uri {
@@ -21,11 +21,13 @@ export class Uri {
   }
 }
 
-export namespace window {}
+export class extensions {}
 
-export namespace tasks {}
+export class window {}
 
-export namespace commands {}
+export class tasks {}
+
+export class commands {}
 
 export class ProcessExecution {}
 
@@ -40,6 +42,8 @@ export class TaskScope {}
 export class TabInputText {}
 
 export class TabInputTextDiff {}
+
+export class TabInputTextMultiDiff {}
 
 export class ProgressLocation {}
 
@@ -99,3 +103,45 @@ export enum TreeItemCheckboxState {
   Checked,
   Unchecked,
 }
+
+export class Selection {}
+
+export enum QuickPickItemKind {}
+
+export class RelativePattern {}
+
+export class CallHierarchyIncomingCall {}
+
+export class CallHierarchyOutgoingCall {}
+
+export enum ConfigurationTarget {}
+
+export class FileSystemError {}
+
+export enum CompletionItemKind {}
+
+export class languages {}
+
+export class SnippetString {}
+
+export class TextSearchMatch2 {}
+
+export class DocumentSymbol {}
+
+export class CancellationTokenSource {}
+
+export class WorkspaceEdit {}
+
+export class TaskGroup {}
+
+export enum TaskPanelKind {}
+
+export class Hover {}
+
+export class SymbolInformation {}
+
+export enum DiagnosticSeverity {}
+
+export enum ViewColumn {}
+
+export class SelectionRange {}

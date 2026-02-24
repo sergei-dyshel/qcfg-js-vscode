@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Personal library for VScode extensions",
   "main": "src/index.ts",
+  "type": "module",
   "enabledApiProposals": [
     "extensionsAny",
     "quickPickSortByLabel",
@@ -22,8 +23,7 @@
     "./error-handling": "./src/error-handling.ts",
     "./tree": "./src/tree.ts",
     "./uri-factory": "./src/uri-factory.ts",
-    "./progress": "./src/progress.ts",
-    "./mock-register": "./mock-register.js"
+    "./progress": "./src/progress.ts"
   },
   "scripts": {
     "watch": "tsc --watch --noEmit"
