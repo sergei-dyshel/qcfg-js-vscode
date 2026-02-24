@@ -145,3 +145,5 @@ export enum DiagnosticSeverity {}
 export enum ViewColumn {}
 
 export class SelectionRange {}
+
+export class CommentThreadFocus {}
