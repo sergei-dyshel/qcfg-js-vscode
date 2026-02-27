@@ -230,3 +230,7 @@ export async function openSettings(options?: string | IOpenSettingsActionOptions
 export async function openDeveloperTools() {
   return commands.executeCommand("workbench.action.webview.openDeveloperTools");
 }
+
+export async function terminalMoveIntoNewWindow() {
+  return commands.executeCommand("workbench.action.terminal.moveIntoNewWindow");
+}
