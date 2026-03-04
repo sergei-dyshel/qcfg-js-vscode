@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
 import { extensions, type Extension } from "vscode";
 import { reloadWindow, restartExtensionHost } from "./builtin-commands";
+import { registerCommand } from "./error-handling";
 import { ExtensionContext } from "./extension-context";
 import { Message } from "./namespaces/message";
 
@@ -72,6 +73,13 @@ export namespace Extensions {
     const packageJson = extension.packageJSON as ExtensionManifest;
     return packageJson.displayName ?? extension.id;
   }
+
+  /**
+   * Build extension ID out from package.json fields
+   */
+  export function id(manifest: ExtensionManifest) {
+    return `${manifest.publisher}.${manifest.name}`;
+  }
 }
 
 /**
@@ -82,6 +90,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
   private timeout?: NodeJS.Timeout;
   private watchers: PathWatcher[] = [];
   private lastUpdateTime!: Date;
+  private currentVersion!: string;
   private checkRunning = false;
   private extension: Extension<any>;
 
@@ -103,6 +112,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
       logger.debug(`Detected extensions root: ${root}`);
     }
     this.lastUpdateTime = (await parseExtensionDir(this.extension.extensionPath))!.time;
+    this.currentVersion = ExtensionContext.packageJSON().version;
     ExtensionContext.get().subscriptions.push(this);
     logger.info(`Watching extension updates for ${this.extension.id}`);
   }
@@ -116,12 +126,19 @@ export class ExtensionUpdateChecker implements DisposableLike {
     }, this.GRACE_TIME_MS);
   }
 
-  static async register() {
+  static async register(options?: { allowInDevelopmentMode?: boolean }) {
+    if (ExtensionContext.inDevelopmentMode() && !options?.allowInDevelopmentMode) return;
     this.checker = new ExtensionUpdateChecker();
     await this.checker.watch();
+    ExtensionContext.get().subscriptions.push(
+      registerCommand(
+        `${Extensions.id(ExtensionContext.packageJSON())}.checkExtensionUpdates`,
+        async () => this.checker.check(true /* notifyWhenUnchanged */),
+      ),
+    );
   }
 
-  private async check() {
+  private async check(notifyWhenUnchanged = false) {
     if (this.checkRunning) return;
     this.checkRunning = true;
 
@@ -138,16 +155,22 @@ export class ExtensionUpdateChecker implements DisposableLike {
         logger.debug(`No versions of ${this.extension.id} installed`);
         return;
       }
+      const extensionName = Extensions.name(this.extension);
       const latestVersion = allVersions.at(-1)!;
       if (latestVersion.time > this.lastUpdateTime) {
         this.lastUpdateTime = latestVersion.time;
         await Message.select(
           "warn",
-          `"${Extensions.name(this.extension)}" extension was updated to version ${latestVersion.version}`,
+          `"${extensionName}" extension was updated to version ${latestVersion.version} (currently on ${this.currentVersion})`,
           ["Restart extensions", () => restartExtensionHost()],
           ["Reload window", () => reloadWindow()],
           // eslint-disable-next-line @typescript-eslint/no-empty-function
           ["Ignore", () => {}],
+        );
+      } else if (notifyWhenUnchanged) {
+        Message.show(
+          "info",
+          `Extension ${extensionName} is on latest version ${this.currentVersion}`,
         );
       }
     } finally {
@@ -172,7 +195,7 @@ async function parseExtensionDir(path: string) {
   return {
     publisher,
     /* Extension ID */
-    id: `${publisher}.${packageJson.name}`,
+    id: Extensions.id(packageJson),
     name: packageJson.name,
     version: packageJson.version,
     /* Extension directory path */
