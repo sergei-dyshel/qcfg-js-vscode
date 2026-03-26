@@ -5,6 +5,7 @@
   "main": "src/index.ts",
   "type": "module",
   "enabledApiProposals": [
+    "quickDiffProvider",
     "extensionsAny",
     "quickPickSortByLabel",
     "resolvers",

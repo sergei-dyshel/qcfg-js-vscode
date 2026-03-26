@@ -9,3 +9,8 @@ includes = [
 [tasks.build]
 description = 'No build task configured'
 run = 'echo No build task configured'
+
+# REFACTOR: dedup with definition in mise.tasks.toml
+[tasks.dts]
+description = 'Update proposed APIs'
+run = 'npx @vscode/dts dev'

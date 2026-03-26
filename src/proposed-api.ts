@@ -26,13 +26,12 @@ export namespace ProposedApi {
     const json = jsoncParser.parse(text);
     const KEY = "enable-proposed-api";
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    const allowlist = json[KEY] as string[];
-    assert(Array.isArray(allowlist));
-    if (allowlist.includes(extensionId)) {
+    const allowlist = json[KEY] as string[] | undefined;
+    if (allowlist && Array.isArray(allowlist) && allowlist.includes(extensionId)) {
       await closeActiveEditor();
       return false;
     }
-    const newArray = [...allowlist, extensionId];
+    const newArray = [...(allowlist ?? []), extensionId];
     const edit = jsoncParser.modify(editor.document.getText(), [KEY], newArray, {
       formattingOptions: { insertSpaces: true, tabSize: 2 },
     });
@@ -80,5 +79,17 @@ export namespace ProposedApi {
         throw error;
       }
     }
+  }
+
+  /**
+   * Detect proposed api allowlisting using example API.
+   *
+   * The assumption is that all packages that use this library also inherit all proposed APIs.
+   */
+  export async function detectStandard() {
+    const disposable = await detectAllowlist(() =>
+      vscode.window.registerQuickDiffProvider("a", {}, "a", "b"),
+    );
+    if (disposable) disposable.dispose();
   }
 }
