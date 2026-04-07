@@ -79,6 +79,7 @@ export namespace BuiltinIcon {
   export const PERSON = new Icon("person");
   export const CLEAR_ALL = new Icon("clear-all");
   export const PROJECT = new Icon("project");
+  export const MENTION = new Icon("mention");
 }
 
 export class FontIcon extends Icon {
