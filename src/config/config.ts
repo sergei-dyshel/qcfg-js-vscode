@@ -16,6 +16,7 @@ import { zod, zodToJsonSchema } from "@sergei-dyshel/typescript/zod";
 import {
   Uri,
   workspace,
+  type Command,
   type ConfigurationChangeEvent,
   type ConfigurationScope,
   type ConfigurationTarget,
@@ -304,8 +305,22 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
     throw new LoggableError("Can not get when context for schema", { data: [schema] });
   }
 
+  /** Clicking this URI opens settings UI for this property */
   get uri() {
     return Uri.from({ scheme: "vscode", path: `settings/${this.key}` });
+  }
+
+  /** Use this string as filter in Settings UI to find this setting */
+  get settingsFilter() {
+    return `@id:${this.key}`;
+  }
+
+  get command(): Command {
+    return {
+      title: "Open setting",
+      command: "workbench.action.openSettings",
+      arguments: [this.settingsFilter],
+    };
   }
 
   onDidChange(
