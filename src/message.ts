@@ -1,4 +1,4 @@
-import { AbortError } from "@sergei-dyshel/typescript/error";
+import { UserCancelError } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import type { Config } from "@sergei-dyshel/vscode/config";
 import { window, type MessageOptions } from "vscode";
@@ -82,7 +82,7 @@ export async function confirmWithConfig(
     case "No":
       return false;
     case undefined:
-      throw new AbortError("User cancelled dialog");
+      throw new UserCancelError("User cancelled dialog");
     case "Yes":
       return true;
     case "Always":
