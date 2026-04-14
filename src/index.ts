@@ -2,6 +2,7 @@ export * from "./disposable";
 export * from "./extension-context";
 export * from "./extensions";
 export * from "./location";
+export * from "./logging";
 export * from "./misc";
 export { Commands } from "./namespaces/commands";
 export { Message } from "./namespaces/message";
