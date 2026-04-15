@@ -30,9 +30,6 @@ export function getStoragePath(scope: PersistentScope) {
  * activated.
  */
 export class PersistentState<T> implements PersistentStorage<T> {
-  static GLOBAL = PersistentScope.GLOBAL;
-  static WORKSPACE = PersistentScope.WORKSPACE;
-
   constructor(
     /** Name of key in persistent storage */
     private readonly key: string,
@@ -41,7 +38,7 @@ export class PersistentState<T> implements PersistentStorage<T> {
     private readonly defaultValue: T,
 
     /** Scope of persistent storage */
-    private readonly scope = PersistentScope.GLOBAL,
+    private readonly scope: PersistentScope,
   ) {}
 
   get(): T {
@@ -50,6 +47,10 @@ export class PersistentState<T> implements PersistentStorage<T> {
 
   async update(value: T): Promise<void> {
     return this.memento().update(this.key, value);
+  }
+
+  async delete(): Promise<void> {
+    return this.memento().update(this.key, undefined);
   }
 
   private memento(): Memento {

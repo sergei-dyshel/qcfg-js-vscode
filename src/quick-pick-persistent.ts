@@ -2,7 +2,7 @@ import { arrayRemove } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
 import lodash from "lodash";
 import { Message } from "./namespaces/message";
-import { PersistentState, type PersistentStorage } from "./persistent-state";
+import { PersistentScope, PersistentState, type PersistentStorage } from "./persistent-state";
 import type { BaseQuickPickItem, QuickPickValue } from "./quick-pick";
 import {
   GenericQuickPick,
@@ -36,7 +36,7 @@ export class PersistentQuickPickWrapper<T, Q extends BaseQuickPickItem> extends 
     persistentKey: string,
   ) {
     super(wrap, unwrap);
-    this.storage = new PersistentState<string[]>(persistentKey, []);
+    this.storage = new PersistentState<string[]>(persistentKey, [], PersistentScope.GLOBAL);
   }
 
   /**

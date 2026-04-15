@@ -8,7 +8,6 @@ export { Commands } from "./namespaces/commands";
 export { Message } from "./namespaces/message";
 export * from "./package-json";
 export * from "./persistent-state";
-export { PersistentValue } from "./persistent-value";
 export * from "./proposed-api";
 export * from "./quick-pick";
 export * from "./quick-pick-persistent";
