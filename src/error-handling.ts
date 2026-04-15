@@ -1,6 +1,12 @@
 import type { StackFrameFormatOptions } from "@sergei-dyshel/node/callsites";
-import { RootLogger } from "@sergei-dyshel/node/logging";
-import { UserCancelError, formatError, wrapWithCatch } from "@sergei-dyshel/typescript/error";
+import { LogLevel, RootLogger } from "@sergei-dyshel/node/logging";
+import {
+  NonCriticalError,
+  UserCancelError,
+  causedByInstance,
+  formatError,
+  wrapWithCatch,
+} from "@sergei-dyshel/typescript/error";
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
 import * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
@@ -17,8 +23,23 @@ export function handleError(err: unknown, options?: { msgPrefix?: string }) {
   const stackFrameFormat: StackFrameFormatOptions = {
     file: ExtensionContext.inDevelopmentMode() ? "url" : "relative",
   };
-  if (UserCancelError.causeOf(err)) {
-    logger.logError(err, { prefix: "User aborted: ", hideName: true, stackFrameFormat });
+
+  if (causedByInstance(err, UserCancelError)) {
+    logger.logError(err, {
+      prefix: "User aborted: ",
+      level: LogLevel.WARN,
+      hideName: true,
+      stackFrameFormat,
+    });
+  } else if (causedByInstance(err, NonCriticalError)) {
+    const cause = causedByInstance(err, NonCriticalError)!;
+    logger.logError(err, {
+      prefix: "Non-critical exception thrown: ",
+      level: cause.severity === "error" ? LogLevel.ERROR : LogLevel.WARN,
+      hideName: true,
+      stackFrameFormat,
+    });
+    Message.show(cause.severity, formatError(cause, { hideName: true }));
   } else {
     logger.logError(err, { prefix: "Exception thrown: ", stackFrameFormat, showData: true });
     const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });

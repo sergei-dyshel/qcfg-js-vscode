@@ -2,6 +2,7 @@ import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { ExtensionContext } from "./extension-context";
 
+// REFACTOR: remove in favor of PersistentState
 export class PersistentValue<T> {
   constructor(
     private readonly key: string,
