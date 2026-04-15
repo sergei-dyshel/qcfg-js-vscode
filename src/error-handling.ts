@@ -4,6 +4,7 @@ import { UserCancelError, formatError, wrapWithCatch } from "@sergei-dyshel/type
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
 import * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
+import { showLogChannel } from "./logging";
 import { Message } from "./namespaces/message";
 
 const logger = RootLogger.get();
@@ -20,7 +21,13 @@ export function handleError(err: unknown, options?: { msgPrefix?: string }) {
     logger.logError(err, { prefix: "User aborted: ", hideName: true, stackFrameFormat });
   } else {
     logger.logError(err, { prefix: "Exception thrown: ", stackFrameFormat, showData: true });
-    Message.show("error", (options?.msgPrefix ?? "") + formatError(err, { showCause: true }));
+    const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });
+    const showLog = "Show log";
+    void Message.ask("error", msg, showLog).then((result) => {
+      if (result === showLog) {
+        showLogChannel();
+      }
+    });
   }
 }
 
