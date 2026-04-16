@@ -234,3 +234,7 @@ export async function openDeveloperTools() {
 export async function terminalMoveIntoNewWindow() {
   return commands.executeCommand("workbench.action.terminal.moveIntoNewWindow");
 }
+
+export async function revealFileInOs(uri: Uri) {
+  return commands.executeCommand("revealFileInOS", uri);
+}
