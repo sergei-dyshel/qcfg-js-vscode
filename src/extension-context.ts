@@ -18,6 +18,11 @@ export namespace ExtensionContext {
     return get().globalStorageUri.with({ scheme: "file" });
   }
 
+  export function storageUri() {
+    // fix sceme from `vscode-userdata` to 'file'
+    return get().storageUri?.with({ scheme: "file" });
+  }
+
   export function inDevelopmentMode() {
     return get().extensionMode === vscode.ExtensionMode.Development;
   }
