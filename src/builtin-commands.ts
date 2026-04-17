@@ -238,3 +238,19 @@ export async function terminalMoveIntoNewWindow() {
 export async function revealFileInOs(uri: Uri) {
   return commands.executeCommand("revealFileInOS", uri);
 }
+
+export async function quickOpen() {
+  return commands.executeCommand("workbench.action.quickOpen");
+}
+
+export async function openPreviousEditorFromHistory() {
+  return commands.executeCommand("workbench.action.openPreviousEditorFromHistory");
+}
+
+export async function gotoSymbol() {
+  return commands.executeCommand("workbench.action.gotoSymbol");
+}
+
+export async function showAllSymbols() {
+  return commands.executeCommand("workbench.action.showAllSymbols");
+}
