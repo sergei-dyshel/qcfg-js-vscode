@@ -239,6 +239,12 @@ export const remoteResourceScheme = resourceScheme.equals("vscode-remote");
 /** Extension is running in development mode */
 export const isDevelopment = new BooleanContext("isDevelopment");
 
+export const editorTextFocus = new BooleanContext("editorTextFocus");
+export const inQuickOpen = new BooleanContext("inQuickOpen");
+export const referenceSearchTreeFocused = new BooleanContext("referenceSearchTreeFocused");
+export const searchViewletFocus = new BooleanContext("searchViewletFocus");
+export const commentEditorFocused = new BooleanContext("commentEditorFocused");
+
 export type CommentThread = ValueOf<typeof CommentThread>;
 
 export const CommentThread = {
