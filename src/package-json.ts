@@ -38,6 +38,8 @@ export class ExtensionPackageJson {
         this.editor.modify(["contributes", "commands"], json.contributes.commands);
       if (json.contributes.menus)
         this.editor.modify(["contributes", "menus"], json.contributes.menus);
+      if (json.contributes.keybindings)
+        this.editor.modify(["contributes", "keybindings"], json.contributes.keybindings);
       if (json.contributes.views)
         this.editor.modify(["contributes", "views"], json.contributes.views);
       if (json.contributes.configuration)
@@ -89,7 +91,14 @@ export class ExtensionPackageJson {
 export namespace ExtensionPackageJson {
   export interface Modification {
     activationEvents?: any;
-    contributes?: { commands?: any; menus?: any; views?: any; configuration?: any; icons?: any };
+    contributes?: {
+      commands?: any;
+      menus?: any;
+      keybindings?: any;
+      views?: any;
+      configuration?: any;
+      icons?: any;
+    };
   }
 
   export interface Key {
@@ -129,15 +138,28 @@ export namespace ExtensionPackageJson {
     icon?: string | { light: string; dark: string };
   }
 
+  // IUserFriendlyMenuItem
+  export interface MenuItem {
+    command: string;
+    alt?: string;
+    when?: string;
+    group?: string;
+  }
+
+  export type Menus = Record<string, MenuItem[]>;
+
+  export interface Contributes {
+    keybindings?: KeyBinding[];
+    themes?: Theme[];
+    languages?: Language[];
+    configuration?: { title?: string; properties: Record<string, unknown> };
+    commands?: Command[];
+    menus?: Menus;
+  }
+
   export interface Manifest {
     version?: string;
     name?: string;
-    contributes?: {
-      keybindings?: KeyBinding[];
-      themes?: Theme[];
-      languages?: Language[];
-      configuration?: { title?: string; properties: Record<string, unknown> };
-      commands?: Command[];
-    };
+    contributes?: Contributes;
   }
 }

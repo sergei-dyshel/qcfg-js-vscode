@@ -15,6 +15,7 @@ import { registerCommand } from "@sergei-dyshel/vscode/error-handling";
 import type * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { Icon, ResourceIcon } from "./icon";
+import type { ExtensionPackageJson } from "./package-json";
 import { When } from "./when";
 
 /**
@@ -183,7 +184,26 @@ interface BaseCommandMetadata extends BaseMetadata {
   name?: string;
 
   icon?: Icon | ResourceIcon;
+
+  /**
+   * Keybinding for the command.
+   *
+   * Can be a string shorthand (e.g. `"cmd+t"`) or an object with `key` and optional `when`.
+   */
+  keybinding?: CommandKeybinding;
 }
+
+/**
+ * Keybinding specification for a command.
+ *
+ * String shorthand is equivalent to `{ key: <string> }`.
+ */
+export type CommandKeybinding =
+  | string
+  | {
+      key: string;
+      when?: When.Clause;
+    };
 
 //
 // Global commands
@@ -343,12 +363,12 @@ export function register() {
 }
 
 /**
- * Generate contribute `contributes.commands` and `contributes.menus` section of package.json
- * manifest
+ * Generate `contributes.commands`, `contributes.menus` and `contributes.keybindings` sections of
+ * package.json manifest
  */
-export function generatePackageJson() {
+export function generatePackageJson(): ExtensionPackageJson.Contributes {
   allCommands.sort((c1, c2) => defaultCompare(c1.name, c2.name));
-  const commands = allCommands.map((command) => ({
+  const commands: ExtensionPackageJson.Command[] = allCommands.map((command) => ({
     ...pick(command, "category"),
     command: command.name,
     ...pick(command, "title"),
@@ -370,9 +390,7 @@ export function generatePackageJson() {
       when: String(command.commandPalette!),
     }));
 
-  const menus: Record<string, { command: string; group?: string; when?: string }[]> = {
-    commandPalette,
-  };
+  const menus: ExtensionPackageJson.Menus = { commandPalette };
   for (const command of allCommands) {
     if (command.menus)
       for (const [menu, item] of objectEntries(command.menus as Required<typeof command.menus>)) {
@@ -387,7 +405,21 @@ export function generatePackageJson() {
         });
       }
   }
-  return { commands, menus: sortObjectKeys(menus) };
+
+  const keybindings: ExtensionPackageJson.KeyBinding[] = [];
+  for (const command of allCommands) {
+    if (command.keybinding) {
+      const binding =
+        typeof command.keybinding === "string" ? { key: command.keybinding } : command.keybinding;
+      keybindings.push({
+        command: command.name,
+        key: binding.key,
+        when: binding.when?.toString(),
+      });
+    }
+  }
+
+  return { commands, menus: sortObjectKeys(menus), keybindings };
 }
 
 //
@@ -429,6 +461,7 @@ type CommandMenuItem = Omit<MenuItem, "alt"> & { alt?: string };
 type Command = WithRequired<Omit<GlobalCommandMetadata, "menus">, "name" | "title"> & {
   callback: AnyFunction;
   menus?: Partial<Record<Menu, CommandMenuItem | undefined>>;
+  keybinding?: CommandKeybinding;
 };
 
 const allCommands: Command[] = [];
@@ -484,7 +517,7 @@ function mergeMetadata<M1 extends BaseMetadata, M2 extends BaseMetadata>(
 }
 
 function commonCommand(metadata: BaseCommandMetadata) {
-  return pick(metadata, "category", "title", "icon", "enablement");
+  return pick(metadata, "category", "title", "icon", "enablement", "keybinding");
 }
 
 function wrapStaticMethod(method: Function, constructor: Function) {
