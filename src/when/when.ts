@@ -239,10 +239,25 @@ export const remoteResourceScheme = resourceScheme.equals("vscode-remote");
 /** Extension is running in development mode */
 export const isDevelopment = new BooleanContext("isDevelopment");
 
+export const editorFocus = new BooleanContext("editorFocus");
 export const editorTextFocus = new BooleanContext("editorTextFocus");
+export const editorHasMultipleSelections = new BooleanContext("editorHasMultipleSelections");
+export const editorHasSelection = new BooleanContext("editorHasSelection");
+export const editorReadonly = new BooleanContext("editorReadonly");
+export const editorHasDefinitionProvider = new BooleanContext("editorHasDefinitionProvider");
+export const editorHasReferenceProvider = new BooleanContext("editorHasReferenceProvider");
+export const inputFocus = new BooleanContext("inputFocus");
 export const inQuickOpen = new BooleanContext("inQuickOpen");
+export const listFocus = new BooleanContext("listFocus");
+export const suggestWidgetVisible = new BooleanContext("suggestWidgetVisible");
+export const referenceSearchVisible = new BooleanContext("referenceSearchVisible");
 export const referenceSearchTreeFocused = new BooleanContext("referenceSearchTreeFocused");
 export const searchViewletFocus = new BooleanContext("searchViewletFocus");
+export const treeElementCanCollapse = new BooleanContext("treeElementCanCollapse");
+export const treeElementCanExpand = new BooleanContext("treeElementCanExpand");
+export const explorerViewletVisible = new BooleanContext("explorerViewletVisible");
+export const filesExplorerFocus = new BooleanContext("filesExplorerFocus");
+export const explorerResourceReadonly = new BooleanContext("explorerResourceReadonly");
 export const commentEditorFocused = new BooleanContext("commentEditorFocused");
 
 export type CommentThread = ValueOf<typeof CommentThread>;
