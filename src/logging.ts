@@ -12,15 +12,117 @@ import {
   LogHandler,
   type LogHandlerType,
   LogLevel,
+  LogLevels,
   type LogRecord,
+  RootLogger,
   type SerializeOptions,
   configureLogging as baseConfigureLogging,
 } from "@sergei-dyshel/node/logging";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import { inspect } from "node:util";
 import { type LogOutputChannel, window } from "vscode";
+import { Commands } from "./namespaces/commands";
+import { GenericQuickPick } from "./quick-pick";
 
 let channel: LogOutputChannel | undefined;
+
+const logger = RootLogger.get();
+
+/**
+ * Show main logging output channel in UI.
+ */
+export function showLogChannel() {
+  assertNotNull(channel, "Log channel is not initialized yet");
+  channel.show();
+}
+
+let consoleHandler: LogHandler | undefined;
+
+/**
+ * Configure logging for extension.
+ *
+ * Configures handlers:
+ *
+ * - DevTools console.
+ * - Log output channel.
+ */
+export function configureLogging(name: string) {
+  channel = window.createOutputChannel(name, { log: true });
+  const channelHandler = new LogOutputChannelLogHandler(channel, {
+    formatter: {
+      format: {
+        separator: "\t",
+      },
+      template: LogFormat.FULL_BASE,
+      serializeArgs: true,
+      serialize: inspect,
+    },
+  });
+
+  consoleHandler = new LogHandler({
+    // overriding console.stdout to stderr causes all messages to appear red
+    // in DevTools
+    appenders: [new ConsoleAppender({ default: true })],
+    formatter: {
+      template: [
+        AnsiColor.green(name),
+        LogFormat.date,
+        LogFormat.level,
+        LogFormat.instance,
+        LogFormat.message,
+      ],
+      format: {
+        level: {
+          warn: { colorizeLevel: AnsiColor.yellow },
+          error: { colorizeLevel: AnsiColor.red },
+        },
+        date: { showMilliseconds: true },
+        separator: "    ",
+      },
+    },
+  });
+
+  baseConfigureLogging({
+    handlers: [consoleHandler, channelHandler],
+  });
+}
+
+export function defineCommonLoggingCommands(metadata: Commands.BaseRequiredCommandMetadata) {
+  @Commands.Global({ ...metadata })
+  class LoggingCommands {
+    @Commands.GlobalCommand({
+      title: "Show log panel",
+    })
+    static showLogPanel() {
+      showLogChannel();
+    }
+
+    @Commands.GlobalCommand({
+      title: "Set console log level",
+    })
+    static async setConsoleLogLevel() {
+      assertNotNull(consoleHandler, "Console log is not initialized yet");
+      await promptForLevel(consoleHandler, "console");
+    }
+  }
+
+  return LoggingCommands;
+}
+
+async function promptForLevel(handler: LogHandler, name: string) {
+  const qp = new GenericQuickPick<LogLevel>(
+    (level) => ({
+      label: LogLevels.toString(level),
+    }),
+    [...LogLevels.values],
+  );
+  if (handler.level) qp.activeItem = handler.level;
+  const level = await qp.select();
+  if (level !== undefined) {
+    handler.level = level;
+    logger.info(`Set ${name} log level to ${LogLevels.toString(level)}`);
+  }
+}
 
 /**
  * Log handler that logs to vscode output channel.
@@ -64,61 +166,4 @@ class LogOutputChannelLogHandler implements LogHandlerType {
         break;
     }
   }
-}
-
-/**
- * Show main logging output channel in UI.
- */
-export function showLogChannel() {
-  assertNotNull(channel, "Log channel is not initialized yet");
-  channel.show();
-}
-
-/**
- * Configure logging for extension.
- *
- * Configures handlers:
- *
- * - DevTools console.
- * - Log output channel.
- */
-export function configureLogging(name: string) {
-  channel = window.createOutputChannel(name, { log: true });
-  const channelHandler = new LogOutputChannelLogHandler(channel, {
-    formatter: {
-      format: {
-        separator: "\t",
-      },
-      template: LogFormat.FULL_BASE,
-      serializeArgs: true,
-      serialize: inspect,
-    },
-  });
-
-  const consoleHandler = new LogHandler({
-    // overriding console.stdout to stderr causes all messages to appear red
-    // in DevTools
-    appenders: [new ConsoleAppender({ default: true })],
-    formatter: {
-      template: [
-        AnsiColor.green(name),
-        LogFormat.date,
-        LogFormat.level,
-        LogFormat.instance,
-        LogFormat.message,
-      ],
-      format: {
-        level: {
-          warn: { colorizeLevel: AnsiColor.yellow },
-          error: { colorizeLevel: AnsiColor.red },
-        },
-        date: { showMilliseconds: true },
-        separator: "    ",
-      },
-    },
-  });
-
-  baseConfigureLogging({
-    handlers: [consoleHandler, channelHandler],
-  });
 }
