@@ -1,7 +1,9 @@
 import { UserCancelError } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import type { Config } from "@sergei-dyshel/vscode/config";
-import { window, type MessageOptions } from "vscode";
+import { setTimeout } from "node:timers/promises";
+import { ProgressLocation, window, type MessageOptions, type Progress } from "vscode";
+import type { DisposableLike } from "./disposable";
 
 type Severity = "info" | "warn" | "error";
 
@@ -107,4 +109,67 @@ export async function confirm(message: string, modal = false): Promise<boolean> 
     case "Yes":
       return true;
   }
+}
+
+const DEFAULT_SHORT_TIMEOUT_MS = 3000;
+
+/**
+ * Show notification banner which will be dismissed manually or by timer.
+ *
+ * @param text Notification message text. No icons ( $(...) ) or newlines are allowed.
+ * @param timeoutMs Timeout in milliseconds to dismiss the message. Defaults to
+ *   {@link DEFAULT_SHORT_TIMEOUT_MS}. If `0` will show until manually cancelled (with
+ *   {@link ShortNotificationMessage.cancel}).
+ * @returns Object of type {@link ShortNotificationMessage} which can be used to modify or cancel the
+ *   notification.
+ */
+export function short(text: string, timeoutMs?: number): DisposableLike {
+  return new ShortNotificationMessage(text, timeoutMs);
+}
+
+/**
+ * Internal implementation for {@link short}.
+ */
+class ShortNotificationMessage implements DisposableLike {
+  constructor(text: string, timeoutMs?: number) {
+    this.cancelPromise = new Promise((resolve, _reject) => {
+      this.resolveCancel = resolve;
+    });
+
+    const promises = [this.cancelPromise];
+    timeoutMs ??= DEFAULT_SHORT_TIMEOUT_MS;
+    if (timeoutMs !== 0) promises.push(setTimeout(timeoutMs));
+
+    this.promise = window.withProgress(
+      {
+        location: ProgressLocation.Notification,
+      },
+      async (progress, _token) => {
+        this.progress = progress;
+        this.progress.report({ message: text, increment: 99.9 });
+        await Promise.race(promises);
+        this.progress.report({ increment: 100 });
+      },
+    );
+  }
+
+  async wait() {
+    return this.promise;
+  }
+
+  cancel() {
+    this.resolveCancel();
+  }
+
+  dispose() {
+    this.cancel();
+  }
+
+  private readonly promise: Thenable<void>;
+  private resolveCancel!: () => void;
+  private readonly cancelPromise: Promise<void>;
+  private progress!: Progress<{
+    message?: string | undefined;
+    increment?: number | undefined;
+  }>;
 }

@@ -39,7 +39,8 @@ export function handleError(err: unknown, options?: { msgPrefix?: string }) {
       hideName: true,
       stackFrameFormat,
     });
-    Message.show(cause.severity, formatError(cause, { hideName: true }));
+    Message.short(formatError(cause, { hideName: true }));
+    // Message.show(cause.severity, formatError(cause, { hideName: true }));
   } else {
     logger.logError(err, { prefix: "Exception thrown: ", stackFrameFormat, showData: true });
     const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });
