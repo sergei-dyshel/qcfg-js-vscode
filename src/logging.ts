@@ -4,53 +4,63 @@
 
 import { AnsiColor } from "@sergei-dyshel/node/ansi-color";
 import {
-  BaseLogFormatter,
+  type BaseLogFormatOptions,
   type BaseLogFormatterOptions,
   ConsoleAppender,
   LogFormat,
+  LogFormatter,
+  LogHandler,
   type LogHandlerType,
   LogLevel,
   type LogRecord,
+  type SerializeOptions,
   configureLogging as baseConfigureLogging,
 } from "@sergei-dyshel/node/logging";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
+import { inspect } from "node:util";
 import { type LogOutputChannel, window } from "vscode";
 
 let channel: LogOutputChannel | undefined;
 
 /**
  * Log handler that logs to vscode output channel.
+ *
+ * Leaving {@link SerializeOptions.serializeArgs} as false will force using vscode's builtin
+ * serialization (`JSON.stringify`).
+ *
+ * Also {@link BaseLogFormatOptions.separator} must be either space (default) or tab, due to [parsing
+ * regex]{@link https://github.com/sergei-dyshel/vscode/blob/072586267e68ece9a47aa43f8c108e0dcbf44622/src/vs/workbench/contrib/output/common/outputChannelModel.ts#L29}
  */
-class OuputChannelLogHandler implements LogHandlerType {
-  private formatter: BaseLogFormatter;
+class LogOutputChannelLogHandler implements LogHandlerType {
+  private formatter: LogFormatter;
 
   constructor(
     readonly channel: LogOutputChannel,
     readonly options?: {
-      formatter?: BaseLogFormatterOptions;
+      formatter?: BaseLogFormatterOptions & SerializeOptions;
     },
   ) {
-    this.formatter = new BaseLogFormatter(this.options?.formatter);
+    this.formatter = new LogFormatter(this.options?.formatter);
   }
 
   handle(record: LogRecord) {
-    const [fullMessage] = this.formatter.format(record);
+    const [fullMessage, args] = this.formatter.format(record);
     switch (record.level) {
       case LogLevel.TRACE:
-        this.channel.trace(fullMessage, ...record.args);
+        this.channel.trace(fullMessage, ...args);
         break;
       case LogLevel.DEBUG:
-        this.channel.debug(fullMessage, ...record.args);
+        this.channel.debug(fullMessage, ...args);
         break;
       case LogLevel.INFO:
-        this.channel.info(fullMessage, ...record.args);
+        this.channel.info(fullMessage, ...args);
         break;
       case LogLevel.WARN:
-        this.channel.warn(fullMessage, ...record.args);
+        this.channel.warn(fullMessage, ...args);
         break;
       case LogLevel.ERROR:
       case LogLevel.FATAL:
-        this.channel.error(fullMessage, ...record.args);
+        this.channel.error(fullMessage, ...args);
         break;
     }
   }
@@ -74,31 +84,41 @@ export function showLogChannel() {
  */
 export function configureLogging(name: string) {
   channel = window.createOutputChannel(name, { log: true });
-  const channelHandler = new OuputChannelLogHandler(channel);
+  const channelHandler = new LogOutputChannelLogHandler(channel, {
+    formatter: {
+      format: {
+        separator: "\t",
+      },
+      template: LogFormat.FULL_BASE,
+      serializeArgs: true,
+      serialize: inspect,
+    },
+  });
+
+  const consoleHandler = new LogHandler({
+    // overriding console.stdout to stderr causes all messages to appear red
+    // in DevTools
+    appenders: [new ConsoleAppender({ default: true })],
+    formatter: {
+      template: [
+        AnsiColor.green(name),
+        LogFormat.date,
+        LogFormat.level,
+        LogFormat.instance,
+        LogFormat.message,
+      ],
+      format: {
+        level: {
+          warn: { colorizeLevel: AnsiColor.yellow },
+          error: { colorizeLevel: AnsiColor.red },
+        },
+        date: { showMilliseconds: true },
+        separator: "    ",
+      },
+    },
+  });
 
   baseConfigureLogging({
-    handler: {
-      formatter: {
-        template: [
-          AnsiColor.green(name),
-          LogFormat.date,
-          LogFormat.level,
-          LogFormat.instance,
-          LogFormat.message,
-        ],
-        format: {
-          level: {
-            warn: { colorizeLevel: AnsiColor.yellow },
-            error: { colorizeLevel: AnsiColor.red },
-          },
-          date: { showMilliseconds: true },
-          separator: "    ",
-        },
-      },
-      // overriding console.stdout to stderr causes all messages to appear red
-      // in DevTools
-      appenders: [new ConsoleAppender({ default: true })],
-    },
-    handlers: [channelHandler],
+    handlers: [consoleHandler, channelHandler],
   });
 }
