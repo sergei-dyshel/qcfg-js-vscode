@@ -15,6 +15,14 @@ import { Message } from "./namespaces/message";
 
 const logger = RootLogger.get();
 
+let errorMessagesEnabled = true;
+
+export function toggleErrorMessages() {
+  errorMessagesEnabled = !errorMessagesEnabled;
+  const text = errorMessagesEnabled ? "ENABLED" : "DISABLED";
+  Message.short("Error messages " + text);
+}
+
 interface ReportErrorsParams {
   prefix?: string;
 }
@@ -43,13 +51,15 @@ export function handleError(err: unknown, options?: { msgPrefix?: string }) {
     // Message.show(cause.severity, formatError(cause, { hideName: true }));
   } else {
     logger.logError(err, { prefix: "Exception thrown: ", stackFrameFormat, showData: true });
-    const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });
-    const showLog = "Show log";
-    void Message.ask("error", msg, showLog).then((result) => {
-      if (result === showLog) {
-        showLogChannel();
-      }
-    });
+    if (errorMessagesEnabled) {
+      const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });
+      const showLog = "Show log";
+      void Message.ask("error", msg, showLog).then((result) => {
+        if (result === showLog) {
+          showLogChannel();
+        }
+      });
+    }
   }
 }
 

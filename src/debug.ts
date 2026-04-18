@@ -5,6 +5,7 @@
 import { checkNotNull } from "@sergei-dyshel/typescript/error";
 import { env } from "vscode";
 import type { BaseRequiredCommandMetadata } from "./commands";
+import { toggleErrorMessages } from "./error-handling";
 import { ExtensionContext } from "./extension-context";
 import { Commands } from "./namespaces/commands";
 
@@ -25,6 +26,13 @@ export function defineCommonDebugCommands(metadata: BaseRequiredCommandMetadata)
     })
     static async openExtensionWorkspaceDataDir() {
       await env.openExternal(ExtensionContext.globalStorageUri());
+    }
+
+    @Commands.GlobalCommand({
+      title: "Toggle error messages",
+    })
+    static toggleErrorMessages() {
+      toggleErrorMessages();
     }
   }
 
