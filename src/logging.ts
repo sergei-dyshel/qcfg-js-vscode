@@ -26,20 +26,11 @@ import { inspect } from "node:util";
 import { type LogOutputChannel, Uri, window } from "vscode";
 import { revealFileInOs } from "./builtin-commands";
 import { ExtensionContext } from "./extension-context";
+import { setLogChannel, showLogChannel } from "./log-channel";
 import { Commands } from "./namespaces/commands";
 import { GenericQuickPick } from "./quick-pick";
 
-let channel: LogOutputChannel | undefined;
-
 const logger = RootLogger.get();
-
-/**
- * Show main logging output channel in UI.
- */
-export function showLogChannel() {
-  assertNotNull(channel, "Log channel is not initialized yet");
-  channel.show();
-}
 
 let consoleHandler: LogHandler | undefined;
 
@@ -55,7 +46,8 @@ let fileHandler: LogHandler | undefined;
  * - Log output channel.
  */
 export async function configureLogging(name: string) {
-  channel = window.createOutputChannel(name, { log: true });
+  const channel = window.createOutputChannel(name, { log: true });
+  setLogChannel(channel);
   const channelHandler = new LogOutputChannelLogHandler(channel, {
     formatter: {
       template: [LogFormat.module, LogFormat.instance, LogFormat.message],

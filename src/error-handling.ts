@@ -10,7 +10,7 @@ import {
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
 import * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
-import { showLogChannel } from "./logging";
+import { showLogChannel } from "./log-channel";
 import { Message } from "./namespaces/message";
 
 const logger = RootLogger.get();
