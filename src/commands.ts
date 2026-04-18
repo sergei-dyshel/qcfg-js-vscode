@@ -169,6 +169,11 @@ export interface BaseMetadata {
   enablement?: When.Clause | boolean;
 }
 
+/**
+ * Minmally required metadata (see {@link BaseCommandMetadata})
+ */
+export type BaseRequiredCommandMetadata = WithRequired<BaseMetadata, "category" | "namePrefix">;
+
 interface BaseCommandMetadata extends BaseMetadata {
   /**
    * Command title as will be shown in command palette and menus.
