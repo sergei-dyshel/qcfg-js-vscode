@@ -17,10 +17,15 @@ import {
   RootLogger,
   type SerializeOptions,
   configureLogging as baseConfigureLogging,
+  registerLogHandlers,
 } from "@sergei-dyshel/node/logging";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
+import { mkdir, open } from "node:fs/promises";
+import { join } from "node:path";
 import { inspect } from "node:util";
-import { type LogOutputChannel, window } from "vscode";
+import { type LogOutputChannel, Uri, window } from "vscode";
+import { revealFileInOs } from "./builtin-commands";
+import { ExtensionContext } from "./extension-context";
 import { Commands } from "./namespaces/commands";
 import { GenericQuickPick } from "./quick-pick";
 
@@ -38,6 +43,9 @@ export function showLogChannel() {
 
 let consoleHandler: LogHandler | undefined;
 
+let logFilePath: string | undefined;
+let fileHandler: LogHandler | undefined;
+
 /**
  * Configure logging for extension.
  *
@@ -46,14 +54,11 @@ let consoleHandler: LogHandler | undefined;
  * - DevTools console.
  * - Log output channel.
  */
-export function configureLogging(name: string) {
+export async function configureLogging(name: string) {
   channel = window.createOutputChannel(name, { log: true });
   const channelHandler = new LogOutputChannelLogHandler(channel, {
     formatter: {
-      format: {
-        separator: "\t",
-      },
-      template: LogFormat.FULL_BASE,
+      template: [LogFormat.module, LogFormat.instance, LogFormat.message],
       serializeArgs: true,
       serialize: inspect,
     },
@@ -85,6 +90,28 @@ export function configureLogging(name: string) {
   baseConfigureLogging({
     handlers: [consoleHandler, channelHandler],
   });
+
+  logFilePath = await getLogFilePath(name);
+  if (logFilePath) {
+    fileHandler = new LogHandler({
+      level: LogLevel.DEBUG,
+      appenders: [
+        new ConsoleAppender({
+          filehandle: await open(logFilePath, "w"),
+        }),
+      ],
+      formatter: {
+        format: {
+          separator: "   ",
+        },
+        template: LogFormat.FULL,
+      },
+    });
+
+    registerLogHandlers(fileHandler);
+
+    logger.info("Logging to " + logFilePath);
+  }
 }
 
 export function defineCommonLoggingCommands(metadata: Commands.BaseRequiredCommandMetadata) {
@@ -104,9 +131,35 @@ export function defineCommonLoggingCommands(metadata: Commands.BaseRequiredComma
       assertNotNull(consoleHandler, "Console log is not initialized yet");
       await promptForLevel(consoleHandler, "console");
     }
+
+    @Commands.GlobalCommand({
+      title: "Set file log level",
+    })
+    static async setFileLogLevel() {
+      assertNotNull(fileHandler, "File log is not initialized");
+      await promptForLevel(fileHandler, "file");
+    }
+
+    @Commands.GlobalCommand({
+      title: "Reveal log file",
+    })
+    static async revealLogFile() {
+      assertNotNull(logFilePath, "File log is not initialized");
+      await revealFileInOs(Uri.file(logFilePath));
+    }
   }
 
   return LoggingCommands;
+}
+
+async function getLogFilePath(name: string) {
+  const wsStorageUri = ExtensionContext.storageUri();
+  if (wsStorageUri) {
+    const wsStoragePath = wsStorageUri.fsPath;
+    await mkdir(wsStoragePath, { recursive: true });
+    return join(wsStoragePath, name + ".log");
+  }
+  return undefined;
 }
 
 async function promptForLevel(handler: LogHandler, name: string) {
