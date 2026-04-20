@@ -11,7 +11,7 @@ import {
 import { mapValues, objectEntries, pick, sortObjectKeys } from "@sergei-dyshel/typescript/object";
 import { lowerCaseFirstLetter } from "@sergei-dyshel/typescript/string";
 import type { AnyFunction, ValueOf, WithRequired } from "@sergei-dyshel/typescript/types";
-import { registerCommand } from "@sergei-dyshel/vscode/error-handling";
+import { registerCommand, registerTextEditorCommand } from "@sergei-dyshel/vscode/error-handling";
 import type * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { Icon, ResourceIcon } from "./icon";
@@ -232,6 +232,12 @@ export function Global(metadata?: GlobalMetadata) {
 interface GlobalCommandMetadata extends GlobalMetadata, BaseCommandMetadata {
   /** Menu contexts to show the command */
   menus?: Partial<Record<Menu, MenuItem>>;
+
+  /**
+   * Indicates that the command should be registered with {@link registerTextEditorCommand} and not
+   * {@link registerCommand}.
+   */
+  isTextEditorCommand?: boolean;
 }
 
 export function GlobalCommand(cmd: GlobalCommandMetadata) {
@@ -364,7 +370,11 @@ export function commentThreadGetBackReference(thread: vscode.CommentThread) {
  */
 export function register() {
   ExtensionContext.get().subscriptions.push(
-    ...allCommands.map((command) => registerCommand(command.name, command.callback)),
+    ...allCommands.map((command) =>
+      command.isTextEditorCommand
+        ? registerTextEditorCommand(command.name, command.callback)
+        : registerCommand(command.name, command.callback),
+    ),
   );
 }
 
@@ -419,14 +429,17 @@ export function generatePackageJson(): ExtensionPackageJson.Contributes {
         keybindings.push({
           command: command.name,
           key: command.keybinding,
+          when: command.when?.toString(),
         });
       else
-        for (const keybinding of normalizeArray(command.keybinding))
+        for (const keybinding of normalizeArray(command.keybinding)) {
+          const when = When.combine(command.when, keybinding.when);
           keybindings.push({
             command: command.name,
             ...keybinding,
-            when: keybinding.when?.toString(),
+            when: when?.toString(),
           });
+        }
     }
   }
 
@@ -473,6 +486,8 @@ type Command = WithRequired<Omit<GlobalCommandMetadata, "menus">, "name" | "titl
   callback: AnyFunction;
   menus?: Partial<Record<Menu, CommandMenuItem | undefined>>;
   keybinding?: AnyKeybinding;
+
+  isTextEditorCommand?: boolean;
 };
 
 const allCommands: Command[] = [];
@@ -528,7 +543,7 @@ function mergeMetadata<M1 extends BaseMetadata, M2 extends BaseMetadata>(
 }
 
 function commonCommand(metadata: BaseCommandMetadata) {
-  return pick(metadata, "category", "title", "icon", "enablement", "keybinding");
+  return pick(metadata, "category", "title", "icon", "enablement", "keybinding", "when");
 }
 
 function wrapStaticMethod(method: Function, constructor: Function) {
@@ -772,6 +787,7 @@ function makeGlobalCommand({
       : undefined,
     name: commandName(metadata, undefined /* infix */, methodName),
     callback: wrapStaticMethod(method, constructor),
+    isTextEditorCommand: metadata.isTextEditorCommand,
   };
 }
 

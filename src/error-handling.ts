@@ -8,6 +8,7 @@ import {
   wrapWithCatch,
 } from "@sergei-dyshel/typescript/error";
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
+import type { TextEditor, TextEditorEdit } from "vscode";
 import * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { showLogChannel } from "./log-channel";
@@ -85,6 +86,16 @@ export function reportErrorsNoRethrow<T extends AnyFunction>(
 
 export function registerCommand(command: string, callback: AnyFunction): vscode.Disposable {
   return vscode.commands.registerCommand(
+    command,
+    reportErrorsNoRethrow(callback, { prefix: `Failed to run command "${command}": ` }),
+  );
+}
+
+export function registerTextEditorCommand(
+  command: string,
+  callback: (textEditor: TextEditor, edit: TextEditorEdit, ...args: any[]) => void,
+): vscode.Disposable {
+  return vscode.commands.registerTextEditorCommand(
     command,
     reportErrorsNoRethrow(callback, { prefix: `Failed to run command "${command}": ` }),
   );
