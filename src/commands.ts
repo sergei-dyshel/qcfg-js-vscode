@@ -37,6 +37,15 @@ export const Menu = {
   /** Multi-file diff editor title menu bar */
   MULTI_EDITOR_RESOURCE_TITLE: "multiDiffEditor/resource/title",
 
+  /** Explorer view context menu */
+  EXPLORER_CONTEXT: "explorer/context",
+
+  /**
+   * Commands for SourceControlResourceState items.
+   * https://code.visualstudio.com/api/extension-guides/scm-provider#menus
+   */
+  SCM_RESOURCE_CONTEXT: "scm/resourceState/context",
+
   //
   // Comment contexts
   //
