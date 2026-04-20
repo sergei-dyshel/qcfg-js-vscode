@@ -544,7 +544,7 @@ function commandName(
   const words: string[] = [assertCommandPrefix(metadata)];
   const infix = metadata.nameInfix === null ? undefined : (metadata.nameInfix ?? defaultInfix);
   if (infix) words.push(infix);
-  words.push(defaultSuffix);
+  words.push(metadata.nameSuffix ?? defaultSuffix);
   return words.join(".");
 }
 
