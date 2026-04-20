@@ -1,7 +1,7 @@
 /**
  * @file Infrastructure for declaring and defining VScode commands using decorators
  */
-import { defaultCompare } from "@sergei-dyshel/typescript/array";
+import { defaultCompare, normalizeArray } from "@sergei-dyshel/typescript/array";
 import {
   LoggableError,
   assert,
@@ -195,7 +195,7 @@ interface BaseCommandMetadata extends BaseMetadata {
    *
    * Can be a string shorthand (e.g. `"cmd+t"`) or an object with `key` and optional `when`.
    */
-  keybinding?: CommandKeybinding;
+  keybinding?: AnyKeybinding;
 }
 
 /**
@@ -203,12 +203,13 @@ interface BaseCommandMetadata extends BaseMetadata {
  *
  * String shorthand is equivalent to `{ key: <string> }`.
  */
-export type CommandKeybinding =
-  | string
-  | {
-      key: string;
-      when?: When.Clause;
-    };
+export interface Keybinding {
+  key: string;
+  when?: When.Clause;
+  args?: unknown;
+}
+
+type AnyKeybinding = string | Keybinding | Keybinding[];
 
 //
 // Global commands
@@ -414,13 +415,18 @@ export function generatePackageJson(): ExtensionPackageJson.Contributes {
   const keybindings: ExtensionPackageJson.KeyBinding[] = [];
   for (const command of allCommands) {
     if (command.keybinding) {
-      const binding =
-        typeof command.keybinding === "string" ? { key: command.keybinding } : command.keybinding;
-      keybindings.push({
-        command: command.name,
-        key: binding.key,
-        when: binding.when?.toString(),
-      });
+      if (typeof command.keybinding === "string")
+        keybindings.push({
+          command: command.name,
+          key: command.keybinding,
+        });
+      else
+        for (const keybinding of normalizeArray(command.keybinding))
+          keybindings.push({
+            command: command.name,
+            ...keybinding,
+            when: keybinding.when?.toString(),
+          });
     }
   }
 
@@ -466,7 +472,7 @@ type CommandMenuItem = Omit<MenuItem, "alt"> & { alt?: string };
 type Command = WithRequired<Omit<GlobalCommandMetadata, "menus">, "name" | "title"> & {
   callback: AnyFunction;
   menus?: Partial<Record<Menu, CommandMenuItem | undefined>>;
-  keybinding?: CommandKeybinding;
+  keybinding?: AnyKeybinding;
 };
 
 const allCommands: Command[] = [];
