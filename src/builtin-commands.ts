@@ -254,3 +254,7 @@ export async function gotoSymbol() {
 export async function showAllSymbols() {
   return commands.executeCommand("workbench.action.showAllSymbols");
 }
+
+export async function terminalScrollToBottom() {
+  return commands.executeCommand("workbench.action.terminal.scrollToBottom");
+}
