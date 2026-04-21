@@ -455,6 +455,12 @@ export function generatePackageJson(): ExtensionPackageJson.Contributes {
   return { commands, menus: sortObjectKeys(menus), keybindings };
 }
 
+export function getCommandMetadata(method: Function & { [COMMAND]?: Command }) {
+  const command = method[COMMAND];
+  assertNotNull(command, `Can not resolve command metadata for function ${method.name}`);
+  return command;
+}
+
 //
 //
 // Implementation
