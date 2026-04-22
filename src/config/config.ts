@@ -11,7 +11,7 @@
 
 import { assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { mapEntries, omit } from "@sergei-dyshel/typescript/object";
-import { extendsType } from "@sergei-dyshel/typescript/types";
+import { extendsType, type Awaitable } from "@sergei-dyshel/typescript/types";
 import { zod, zodToJsonSchema } from "@sergei-dyshel/typescript/zod";
 import {
   Uri,
@@ -22,6 +22,7 @@ import {
   type ConfigurationTarget,
   type WorkspaceConfiguration,
 } from "vscode";
+import { listen, reportErrorsNoRethrow } from "../error-handling";
 import { ExtensionContext } from "../extension-context";
 import type { ExtensionPackageJson } from "../package-json";
 import { When } from "../when";
@@ -306,13 +307,22 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   }
 
   onDidChange(
-    callback: (newValue: ValueTypeOrDefault<S>) => void,
-    options?: { scope?: ConfigurationScope; initial?: boolean },
+    callback: (newValue: ValueTypeOrDefault<S>) => Awaitable<void>,
+    options?: {
+      scope?: ConfigurationScope;
+      /**
+       * Run callback during registration
+       *
+       * Note: this will run async, but errors reported
+       */
+      initial?: boolean;
+    },
   ) {
-    if (options?.initial) callback(this.get(options.scope));
-    return workspace.onDidChangeConfiguration((event: ConfigurationChangeEvent) => {
+    if (options?.initial) void reportErrorsNoRethrow(callback)(this.get(options.scope));
+
+    return listen(workspace.onDidChangeConfiguration, (event: ConfigurationChangeEvent) => {
       if (event.affectsConfiguration(this.key, options?.scope)) {
-        callback(this.get(options?.scope));
+        return callback(this.get(options?.scope));
       }
     });
   }
