@@ -23,6 +23,7 @@ import {
   type WorkspaceConfiguration,
 } from "vscode";
 import { ExtensionContext } from "../extension-context";
+import type { ExtensionPackageJson } from "../package-json";
 import { When } from "../when";
 
 /**
@@ -45,53 +46,22 @@ export interface Property<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   description?: string;
 
   /**
-   * If you use markdownDescription instead of description, your setting description will be parsed
-   * as Markdown in the settings UI.
-   *
-   * For markdownDescription, in order to add newlines or multiple paragraphs, use the string \n\n
-   * to separate the paragraphs instead of just \n.
+   * See {@link ExtensionPackageJson.ConfigurationProperty.markdownDescription}
    */
   markdownDescription?: string;
 
   /**
-   * Configuration scopes determine when a setting is available to the user through the Settings
-   * editor and whether the setting is applicable. If no scope is declared, the default is
-   * `window`.
-   *
-   * - `application` - Settings that apply to all instances of VS Code and can only be configured in
-   *   user settings.
-   * - `machine` - Machine specific settings that can be set only in user settings or only in remote
-   *   settings. For example, an installation path which shouldn't be shared across machines. The
-   *   value of these settings will not be synchronized.
-   * - `machine-overridable` - Machine specific settings that can be overridden by workspace or folder
-   *   settings. The value of these settings will not be synchronized.
-   * - `window` - Windows (instance) specific settings which can be configured in user, workspace, or
-   *   remote settings.
-   * - `resource` - Resource settings, which apply to files and folders, and can be configured in all
-   *   settings levels, even folder settings.
-   * - `language-overridable` - Resource settings that can be overridable at a language level.
+   * See {@link ExtensionPackageJson.ConfigurationScope}
    */
-  scope?:
-    | "application"
-    | "machine"
-    | "machine-overridable"
-    | "window"
-    | "resource"
-    | "language-overridable";
+  scope?: ExtensionPackageJson.ConfigurationScope;
 
-  /** Prevent the setting from being synchronized with the user's settings */
+  /** See {@link ExtensionPackageJson.ConfigurationProperty.ignoreSync} */
   ignoreSync?: boolean;
 
   /**
-   * A list of categories under which to place the setting.
-   *
-   * The category can then be searched up in the Settings editor. For example, specifying the
-   * `experimental` tag allows one to find the setting by searching `@tag:experimental`.
+   * See {@link ExtensionPackageJson.ConfigurationProperty.tags}
    */
   tags?: string[];
-
-  // IMPROVE: Support deprecationMessage / markdownDeprecationMessage
-  // IMPROVE: Support editPresentation
 }
 
 /**
@@ -171,7 +141,11 @@ export function createObject<S extends ConfigSpec>(prefix: string, spec: S) {
 /**
  * Generate package.json manifest config contribution point.
  */
-export function generateManifest(prefix: string, spec: ConfigSpec, extDisplayName?: string): any {
+export function generateManifest(
+  prefix: string,
+  spec: ConfigSpec,
+  extDisplayName?: string,
+): ExtensionPackageJson.Configuration[] {
   const mainProperties: Record<string, Property> = {};
   const sections: [prefix: string | undefined, spec: Section][] = [];
 
@@ -224,7 +198,7 @@ function generateSectionManifest(
   sectionName: string | undefined,
   sectionSpec: Section,
   order: number,
-) {
+): ExtensionPackageJson.Configuration {
   return {
     id: sectionName,
     title: sectionSpec.title,
@@ -236,7 +210,10 @@ function generateSectionManifest(
   };
 }
 
-function generatePropertyManifest(property: Property, order: number) {
+function generatePropertyManifest(
+  property: Property,
+  order: number,
+): ExtensionPackageJson.ConfigurationProperty {
   // IMPROVE: special support for enumDescriptions / markdownEnumDescriptions / enumItemLabels
   return {
     ...omit(
@@ -321,6 +298,11 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
       command: "workbench.action.openSettings",
       arguments: [this.settingsFilter],
     };
+  }
+
+  /** Inspect value across all scopes (see {@link WorkspaceConfiguration.inspect}) */
+  inspect(scope?: ConfigurationScope) {
+    return workspace.getConfiguration(undefined, scope).inspect<zod.infer<S>>(this.key);
   }
 
   onDidChange(
