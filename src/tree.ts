@@ -1,12 +1,7 @@
 import { InstanceLogger, type Logger, ModuleLogger } from "@sergei-dyshel/node/logging";
 import { DisposableContainer } from "@sergei-dyshel/typescript";
 import { mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
-import {
-  assert,
-  assertNotNull,
-  checkNotNull,
-  LoggableError,
-} from "@sergei-dyshel/typescript/error";
+import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty } from "@sergei-dyshel/typescript/object";
 import type { Arrayable, Awaitable, WithRequired } from "@sergei-dyshel/typescript/types";
 import {
@@ -448,9 +443,7 @@ export class Tree<T extends TreeNode = TreeNode>
    */
   static getViewItemMetadata(node: any) {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-member-access
-    const metadata = (node as any).__tree as TreeNodeMetadata<TreeNode> | undefined;
-    checkNotNull(metadata, "View item does not have tree metadata");
-    return metadata;
+    return (node as any).__tree as TreeNodeMetadata<TreeNode> | undefined;
   }
 
   private onDidChangeSelection(event: TreeViewSelectionChangeEvent<T>) {
@@ -664,7 +657,7 @@ export namespace Tree {
   >;
 }
 
-class TreeNodeMetadata<T extends TreeNode> {
+export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   constructor(readonly tree: Tree<T>) {}
   treeItem?: TreeItem;
   children?: T[];
