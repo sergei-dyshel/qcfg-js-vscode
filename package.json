@@ -24,7 +24,8 @@
     "./error-handling": "./src/error-handling.ts",
     "./tree": "./src/tree.ts",
     "./uri-factory": "./src/uri-factory.ts",
-    "./progress": "./src/progress.ts"
+    "./progress": "./src/progress.ts",
+    "./es-git": "./src/es-git.ts"
   },
   "scripts": {
     "watch": "tsc --watch --noEmit"
