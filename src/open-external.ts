@@ -114,7 +114,7 @@ export const openPathExternalConfigProperty = Config.property({
 //
 
 export async function promptOpenUriExternal(uri: Uri, options?: OpenExternalPromptOptions) {
-  const uriStr = uri.toString();
+  const uriStr = uri.toString(true /* skipEncoding */);
   const result = await window.showInputBox({
     title: options?.title,
     value: uriStr,
