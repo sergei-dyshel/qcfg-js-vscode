@@ -80,6 +80,7 @@ export namespace BuiltinIcon {
   export const CLEAR_ALL = new Icon("clear-all");
   export const PROJECT = new Icon("project");
   export const MENTION = new Icon("mention");
+  export const LINK_EXTERNAL = new Icon("link-external");
 }
 
 export class FontIcon extends Icon {
