@@ -443,7 +443,7 @@ export class Tree<T extends TreeNode = TreeNode>
    */
   static getViewItemMetadata(node: any) {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-member-access
-    return (node as any).__tree as TreeNodeMetadata<TreeNode> | undefined;
+    return (node as any).__tree as TreeNodeMetadata | undefined;
   }
 
   private onDidChangeSelection(event: TreeViewSelectionChangeEvent<T>) {
