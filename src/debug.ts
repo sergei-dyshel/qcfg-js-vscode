@@ -3,13 +3,20 @@
  */
 
 import { checkNotNull } from "@sergei-dyshel/typescript/error";
-import { env } from "vscode";
 import type { BaseRequiredCommandMetadata } from "./commands";
 import { toggleErrorMessages } from "./error-handling";
 import { ExtensionContext } from "./extension-context";
 import { Commands } from "./namespaces/commands";
+import { openPathExternal, type OpenPathExternalConfig } from "./open-external";
 
-export function defineCommonDebugCommands(metadata: BaseRequiredCommandMetadata) {
+export function defineCommonDebugCommands(
+  metadata: BaseRequiredCommandMetadata,
+  options?: {
+    openPathExternalConfig?: OpenPathExternalConfig;
+  },
+) {
+  const config = options?.openPathExternalConfig;
+
   @Commands.Global({ ...metadata })
   class DebugCommands {
     @Commands.GlobalCommand({
@@ -18,14 +25,17 @@ export function defineCommonDebugCommands(metadata: BaseRequiredCommandMetadata)
     static async openExtensionGlobalDataDir() {
       const uri = ExtensionContext.storageUri();
       checkNotNull(uri, "No workspace or folder opened");
-      await env.openExternal(uri);
+      await openPathExternal(uri.fsPath, { config, directory: true });
     }
 
     @Commands.GlobalCommand({
       title: "Open extension global data directory",
     })
     static async openExtensionWorkspaceDataDir() {
-      await env.openExternal(ExtensionContext.globalStorageUri());
+      await openPathExternal(ExtensionContext.globalStorageUri().fsPath, {
+        config,
+        directory: true,
+      });
     }
 
     @Commands.GlobalCommand({

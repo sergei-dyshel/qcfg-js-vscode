@@ -4,6 +4,7 @@
 
 import { AnsiColor } from "@sergei-dyshel/node/ansi-color";
 import {
+  configureLogging as baseConfigureLogging,
   type BaseLogFormatOptions,
   type BaseLogFormatterOptions,
   ConsoleAppender,
@@ -14,20 +15,19 @@ import {
   LogLevel,
   LogLevels,
   type LogRecord,
+  registerLogHandlers,
   RootLogger,
   type SerializeOptions,
-  configureLogging as baseConfigureLogging,
-  registerLogHandlers,
 } from "@sergei-dyshel/node/logging";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import { mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
 import { inspect } from "node:util";
-import { type LogOutputChannel, Uri, window } from "vscode";
-import { revealFileInOs } from "./builtin-commands";
+import { type LogOutputChannel, window } from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { setLogChannel, showLogChannel } from "./log-channel";
 import { Commands } from "./namespaces/commands";
+import { openPathExternal, type OpenPathExternalConfig } from "./open-external";
 import { GenericQuickPick } from "./quick-pick";
 
 const logger = RootLogger.get();
@@ -106,7 +106,12 @@ export async function configureLogging(name: string) {
   }
 }
 
-export function defineCommonLoggingCommands(metadata: Commands.BaseRequiredCommandMetadata) {
+export function defineCommonLoggingCommands(
+  metadata: Commands.BaseRequiredCommandMetadata,
+  options?: {
+    openPathExternalConfig?: OpenPathExternalConfig;
+  },
+) {
   @Commands.Global({ ...metadata })
   class LoggingCommands {
     @Commands.GlobalCommand({
@@ -137,7 +142,7 @@ export function defineCommonLoggingCommands(metadata: Commands.BaseRequiredComma
     })
     static async revealLogFile() {
       assertNotNull(logFilePath, "File log is not initialized");
-      await revealFileInOs(Uri.file(logFilePath));
+      await openPathExternal(logFilePath, { config: options?.openPathExternalConfig });
     }
   }
 

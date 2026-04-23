@@ -25,7 +25,8 @@
     "./tree": "./src/tree.ts",
     "./uri-factory": "./src/uri-factory.ts",
     "./progress": "./src/progress.ts",
-    "./es-git": "./src/es-git.ts"
+    "./es-git": "./src/es-git.ts",
+    "./open-external": "./src/open-external.ts"
   },
   "scripts": {
     "watch": "tsc --watch --noEmit"
