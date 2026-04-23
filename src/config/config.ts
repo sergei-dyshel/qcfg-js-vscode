@@ -119,7 +119,7 @@ function createSectionObject<S extends Section>(prefix: string, sectionName: str
   return Object.fromEntries([
     ...Object.entries(spec.properties).map(([name, prop]) => [
       name,
-      new PropertyObject([prefix, sectionName, name].join("."), prop),
+      new PropertyObject([prefix, ...(spec.isGeneral ? [] : [sectionName]), name].join("."), prop),
     ]),
     [SECTION_PREFIX, `${prefix}.${sectionName}`],
   ]) as SectionObject<S>;
