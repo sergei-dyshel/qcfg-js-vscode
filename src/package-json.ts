@@ -310,17 +310,11 @@ export namespace ExtensionPackageJson {
     };
 
     /**
-     * Descriptions for enum values
-     *
-     * If you use markdownDescription instead of description, your setting description will be
-     * parsed as Markdown in the settings UI.
-     *
-     * For markdownDescription, in order to add newlines or multiple paragraphs, use the string \n\n
-     * to separate the paragraphs instead of just \n.
+     * Must be in same order as enum values.
      */
     enumDescriptions?: string[];
-
     markdownEnumDescriptions?: string[];
+
     deprecationMessage?: string;
     markdownDeprecationMessage?: string;
 

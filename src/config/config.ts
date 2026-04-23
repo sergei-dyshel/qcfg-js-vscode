@@ -63,6 +63,13 @@ export interface Property<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
    * See {@link ExtensionPackageJson.ConfigurationProperty.tags}
    */
   tags?: string[];
+
+  /**
+   * You can also provide an enumDescriptions property, an array of strings of the same length as
+   * the enum property. The enumDescriptions property provides a description in the settings UI at
+   * the bottom of the dropdown menu corresponding to each enum item.
+   */
+  enumDescriptions?: string[];
 }
 
 /**
