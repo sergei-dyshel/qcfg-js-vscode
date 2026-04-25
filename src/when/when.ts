@@ -281,7 +281,18 @@ export const Comment = {
   CAN_REMOVE_UPVOTE: "canRemoveUpvote",
 } as const;
 
-export function Flags<T extends string>(flags: Record<T, boolean>) {
+/**
+ * Mapping from context keys (flags) to boolean values
+ *
+ * By supplying a correct union of context keys as template parameter you can ensure that all of the
+ * are covered in the record.
+ */
+export type FlagsMap<T extends string> = Record<T, boolean>;
+
+/**
+ * Build tree item context value out of flags map.
+ */
+export function Flags<T extends string>(flags: FlagsMap<T>) {
   const val = Object.keys(flags)
     .filter((key) => flags[key as T])
     .join(",");
