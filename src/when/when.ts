@@ -10,7 +10,6 @@
 
 import { escapeRegExp } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
-import type { ValueOf } from "@sergei-dyshel/typescript/types";
 import { setContext, type ContextValue } from "../builtin-commands";
 
 export interface Operand {
@@ -220,13 +219,11 @@ export const False = new BooleanLiteral(false);
 export const True = new BooleanLiteral(true);
 
 export const commentController = new StringContext("commentController");
-export const commentThread = new FlagsContext<CommentThread>("commentThread");
 export const commentThreadIsEmpty = new BooleanContext("commentThreadIsEmpty");
 export const resourceScheme = new StringContext("resourceScheme");
 export const activeEditor = new StringContext("activeEditor");
 export const view = new StringContext("view");
 export const viewItem = new StringContext("viewItem");
-export const comment = new FlagsContext<Comment>("comment");
 export const commentIsEmpty = new BooleanContext("commentIsEmpty");
 export const diffEditorOriginalUri = new UriContext("diffEditorOriginalUri");
 export const diffEditorModifiedUri = new UriContext("diffEditorModifiedUri");
@@ -260,29 +257,6 @@ export const filesExplorerFocus = new BooleanContext("filesExplorerFocus");
 export const explorerResourceReadonly = new BooleanContext("explorerResourceReadonly");
 export const commentEditorFocused = new BooleanContext("commentEditorFocused");
 
-export type CommentThread = ValueOf<typeof CommentThread>;
-
-export const CommentThread = {
-  CAN_RESOLVE: "canResolve",
-  CAN_UNRESOLVE: "canUnresolve",
-  CAN_FLAG: "canFlag",
-  CAN_UNFLAG: "canUnflag",
-  // REFACTOR: these are crux extension-specific, move there
-  IS_TOP: "isTop",
-  IS_COMMIT_MESSAGE: "isCommitMessage",
-  IS_FILE: "isFile",
-} as const;
-
-export type Comment = ValueOf<typeof Comment>;
-
-export const Comment = {
-  CAN_EDIT: "canEdit",
-  CAN_DELETE: "canDelete",
-  CAN_UPVOTE: "canUpvote",
-  CAN_REMOVE_UPVOTE: "canRemoveUpvote",
-  HAS_EDIT_HISTORY: "hasEditHistory",
-} as const;
-
 /**
  * Mapping from context keys (flags) to boolean values
  *
@@ -294,6 +268,7 @@ export type FlagsMap<T extends string> = Record<T, boolean>;
 /**
  * Build tree item context value out of flags map.
  */
+// REFACTOR: make lowercase
 export function Flags<T extends string>(flags: FlagsMap<T>) {
   const val = Object.keys(flags)
     .filter((key) => flags[key as T])
