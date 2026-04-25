@@ -258,3 +258,50 @@ export async function showAllSymbols() {
 export async function terminalScrollToBottom() {
   return commands.executeCommand("workbench.action.terminal.scrollToBottom");
 }
+
+/**
+ * Change read-only status of current editor
+ *
+ * @param value `true` to make read-only, `false` to make writable
+ *
+ *   See `updateReadonly` in
+ *   https://github.com/sergei-dyshel/vscode/blob/072586267e68ece9a47aa43f8c108e0dcbf44622/src/vs/workbench/services/filesConfiguration/common/filesConfigurationService.ts#L242
+ */
+export async function setActiveEditorReadonlyInSession(value: boolean | "toggle" | "reset" = true) {
+  switch (value) {
+    case true:
+      await commands.executeCommand("workbench.action.files.setActiveEditorReadonlyInSession");
+      break;
+    case false:
+      await commands.executeCommand("workbench.action.files.setActiveEditorWriteableInSession");
+      break;
+    case "toggle":
+      await commands.executeCommand("workbench.action.files.toggleActiveEditorReadonlyInSession");
+      break;
+    case "reset":
+      await commands.executeCommand("workbench.action.files.resetActiveEditorReadonlyInSession");
+      break;
+  }
+}
+
+/**
+ * Show markdown preview of given URI, which is provided by builtin markdown extension.
+ *
+ * Implementation is based on internas, see
+ * https://github.com/sergei-dyshel/vscode/blob/072586267e68ece9a47aa43f8c108e0dcbf44622/extensions/markdown-language-features/src/commands/showPreview.ts#L64
+ */
+export async function markdownShowPreview(
+  uri: Uri,
+  options?: {
+    sideBySide?: boolean;
+    locked?: boolean;
+  },
+) {
+  if (options?.sideBySide) {
+    await commands.executeCommand("markdown.showPreviewToSide", uri, { locked: options?.locked });
+  } else {
+    await commands.executeCommand("markdown.showPreview", uri, undefined, {
+      locked: options?.locked,
+    });
+  }
+}
