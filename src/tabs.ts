@@ -1,4 +1,5 @@
 import { normalizeArray } from "@sergei-dyshel/typescript/array";
+import { fail } from "@sergei-dyshel/typescript/error";
 import { isConstructor, type Arrayable } from "@sergei-dyshel/typescript/types";
 import {
   commands,
@@ -44,6 +45,11 @@ export function tabMatches(tab: Tab, predicate: FindTabPredicate) {
  */
 export async function findTabGroup(
   predicate: FindTabPredicate,
+  toTheSide?: boolean,
+): Promise<TabGroup | undefined>;
+export async function findTabGroup(predicate: FindTabPredicate, toTheSide: true): Promise<TabGroup>;
+export async function findTabGroup(
+  predicate: FindTabPredicate,
   toTheSide = false,
 ): Promise<TabGroup | undefined> {
   const tabGroups = window.tabGroups.all;
@@ -70,9 +76,18 @@ export async function findTabGroup(
   // return any other tabgroup, there should be at least one
   if (toTheSide) {
     for (const tabGroup of tabGroups) if (tabGroup !== activeTabGroup) return tabGroup;
+    fail("No tab group found");
   }
 
   return;
+}
+
+export async function getViewColumnToTheSide() {
+  const tabGroup = await findTabGroup(
+    (tab) => tab === window.tabGroups.activeTabGroup.activeTab,
+    true /* toTheSide*/,
+  );
+  return tabGroup.viewColumn;
 }
 
 export function findTextTabGroup(toTheSide = false) {
