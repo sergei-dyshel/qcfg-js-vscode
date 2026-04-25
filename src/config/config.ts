@@ -188,7 +188,7 @@ export function string(defaultValue: string) {
  *
  * See https://code.visualstudio.com/updates/v1_106#_advanced-vs-code-settings.
  */
-export const ADVANCED = "advanced";
+export const ADVANCED_TAG = "advanced";
 
 export const confirmSchema = zod.enum(["always", "never", "ask"]).default("ask");
 
@@ -334,3 +334,13 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
     });
   }
 }
+
+function tagFilter(tag: string) {
+  return `@tag:${tag}`;
+}
+
+export function extensionFilter() {
+  return "@ext:" + ExtensionContext.get().extension.id;
+}
+
+export const ADVANCED_TAG_FILTER = tagFilter(ADVANCED_TAG);
