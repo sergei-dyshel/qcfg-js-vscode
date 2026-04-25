@@ -32,7 +32,7 @@ run = '''
     #!/usr/bin/env bash
     set -e
     ver=$(mise run semver-next)
-    just vscode-package $ver
+    mise run vscode-package $ver
     git tag v$ver
 '''
 
