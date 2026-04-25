@@ -298,7 +298,7 @@ export async function markdownShowPreview(
   },
 ) {
   if (options?.sideBySide) {
-    await commands.executeCommand("markdown.showPreviewToSide", uri, { locked: options?.locked });
+    await commands.executeCommand("markdown.showPreviewToSide", uri, { locked: options.locked });
   } else {
     await commands.executeCommand("markdown.showPreview", uri, undefined, {
       locked: options?.locked,

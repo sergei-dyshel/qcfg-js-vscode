@@ -277,8 +277,10 @@ export type Comment = ValueOf<typeof Comment>;
 
 export const Comment = {
   CAN_EDIT: "canEdit",
+  CAN_DELETE: "canDelete",
   CAN_UPVOTE: "canUpvote",
   CAN_REMOVE_UPVOTE: "canRemoveUpvote",
+  HAS_EDIT_HISTORY: "hasEditHistory",
 } as const;
 
 /**
