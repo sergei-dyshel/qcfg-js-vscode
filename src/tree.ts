@@ -365,13 +365,13 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   // OPTIMIZE: go over all Tree.dataChanged uese and add recursive = false where possible
-  dataChanged(node: T | T[] | undefined = undefined, recursive = true) {
+  dataChanged(node?: T | T[], recursive = true) {
     const nodes = node ? (Array.isArray(node) ? node : [node]) : this.data;
     for (const node of nodes) this.clearMetadata(node, recursive);
     this.onChangeEmitter.fire(node);
   }
 
-  static dataChanged<T extends TreeNode>(node: T) {
+  static dataChanged(node: TreeNode) {
     this.getTree(node).dataChanged(node);
   }
 
@@ -479,6 +479,7 @@ export class Tree<T extends TreeNode = TreeNode>
         // if available, copy static property viewItemId from node class so that
         // commands defined with decorator would work (the "when" clause)
         if (!treeItem.contextValue) {
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
           const metadata = Commands.getMetadata(
             // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
             (node as any)?.constructor,

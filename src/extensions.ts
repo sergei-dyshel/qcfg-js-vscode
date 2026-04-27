@@ -164,7 +164,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
           `"${extensionName}" extension was updated to version ${latestVersion.version} (currently on ${this.currentVersion})`,
           ["Restart extensions", () => restartExtensionHost()],
           ["Reload window", () => reloadWindow()],
-          // eslint-disable-next-line @typescript-eslint/no-empty-function
+
           ["Ignore", () => {}],
         );
       } else if (notifyWhenUnchanged) {

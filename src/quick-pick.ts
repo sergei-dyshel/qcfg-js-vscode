@@ -481,10 +481,10 @@ export class QuickPickLocations<T> extends QuickPickWrapper<T, QuickPickLocation
     return selected;
   }
 
-  private static async onDidChanceActiveImpl<T>(activeItems: readonly QuickPickItem[]) {
+  private static async onDidChanceActiveImpl(activeItems: readonly QuickPickItem[]) {
     if (activeItems.length === 0) return;
     assert(activeItems.length === 1);
-    const item = activeItems[0] as QuickPickLocation<T>;
+    const item = activeItems[0] as QuickPickLocation<unknown>;
     assert(!(item instanceof QuickPickSeparator));
     await showTextDocument(item.location.uri, {
       preserveFocus: true,

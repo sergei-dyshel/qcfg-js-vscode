@@ -258,7 +258,6 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
 
   /** Retrieve value (see {@link WorkspaceConfiguration.get}) */
   get(scope?: ConfigurationScope) {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return this.spec.schema.parse(
       workspace.getConfiguration().get(this.key, scope),
     ) as ValueTypeOrDefault<S>;

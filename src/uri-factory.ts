@@ -85,7 +85,6 @@ export class ReadOnlyFileSystemProvider<S extends Flat.Schema>
   ): vscode.Disposable {
     // return empty watcher, as commit file contents can't change
     return {
-      // eslint-disable-next-line @typescript-eslint/no-empty-function
       dispose: () => {},
     };
   }

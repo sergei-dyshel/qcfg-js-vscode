@@ -9,7 +9,7 @@ export class Icon {
     private id: string,
     color?: string,
   ) {
-    assertNotNull(id.match(/^[a-z-]+$/), `Builtin icon ID ${id} must be kebab-case`);
+    assertNotNull(/^[a-z-]+$/.exec(id), `Builtin icon ID ${id} must be kebab-case`);
     this.themeIcon = new vscode.ThemeIcon(id, color ? new vscode.ThemeColor(color) : undefined);
   }
 

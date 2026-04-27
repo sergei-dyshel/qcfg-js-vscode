@@ -25,13 +25,7 @@ export namespace RemoteEnv {
   }
 
   export function equal(env1: RemoteEnv | undefined, env2: RemoteEnv | undefined) {
-    return (
-      (env1 === undefined && env2 === undefined) ||
-      (env1 !== undefined &&
-        env2 !== undefined &&
-        env1.name == env2.name &&
-        env1.type === env2.type)
-    );
+    return env1?.name == env2?.name && env1?.type === env2?.type;
   }
 
   export function isRemoteUri(uri: Uri) {

@@ -30,6 +30,7 @@ export class Context implements Operand {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains set() value type for callers
 class UserContext<T extends ContextValue> extends Context {
   async set(value: T) {
     await setContext(this.key, value);
@@ -62,16 +63,15 @@ export class UriContext extends StringContext {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains has() argument type for callers
 export class FlagsContext<T extends string> extends Context {
   has(other: T) {
     return Binary.match(this, `(^|,)${other}($|,)`);
   }
 }
 
-const EQUALS = "==";
-const NOT_EQUALS = "!=";
 const MATCHES = "=~";
-type Operator = typeof EQUALS | typeof NOT_EQUALS | typeof MATCHES;
+type Operator = "==" | "!=" | typeof MATCHES;
 
 const MAX_PRIORITY = 10;
 const MIN_PRIORITY = 0;

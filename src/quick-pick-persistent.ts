@@ -188,7 +188,7 @@ export class PersistentInputHistoryQuickPick extends PersistentStringQuickPick {
 /**
  * Wrapper to select a record from object with persistence.
  *
- * Use {@link PersistentGenericQuickPick.selectValue} to return only value part of the record.
+ * Use {@link PersistentRecordQuickPick.selectValue} to return only value part of the record.
  */
 export class PersistentRecordQuickPick<T> extends PersistentGenericQuickPick<
   [key: string, value: T]

@@ -584,6 +584,7 @@ function commandName(
   return words.join(".");
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- M preserves metadata type for typeof usage in body
 function addCommand<M>(metadata: M, decoratorName: string, staticMethod: boolean) {
   return (target: any, methodName: string, descriptor: PropertyDescriptor) => {
     // target will be constructor for static methods and prototype for non-static

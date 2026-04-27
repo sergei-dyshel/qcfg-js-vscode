@@ -26,25 +26,23 @@ export class Progress {
   async with<T>(label: string, func: () => Promise<T>): Promise<T> {
     const id = Math.random();
     this.pending.set(id, label);
-    if (!this.thenable) {
-      this.thenable = vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: this.title,
-          cancellable: true,
-        },
-        (progress, token) => {
-          // XXX: make progress window cancellable and cancelling will reject promise and present warning to user
-          assert(this.private === undefined);
-          this.private = cancellationTokenToAbortSignal(token);
-          this.progress = progress;
-          this.updateProgress();
-          return new Promise<void>((resolve, _) => {
-            this.dismiss = resolve;
-          });
-        },
-      );
-    }
+    this.thenable ??= vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: this.title,
+        cancellable: true,
+      },
+      (progress, token) => {
+        // XXX: make progress window cancellable and cancelling will reject promise and present warning to user
+        assert(this.private === undefined);
+        this.private = cancellationTokenToAbortSignal(token);
+        this.progress = progress;
+        this.updateProgress();
+        return new Promise<void>((resolve, _) => {
+          this.dismiss = resolve;
+        });
+      },
+    );
     this.updateProgress();
 
     // assuming vscode.window.wihtProgress will call callback synchronously
