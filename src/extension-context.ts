@@ -1,12 +1,14 @@
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
-import type { ExtensionContext as VsCodeExtensionContext } from "vscode";
 import * as vscode from "vscode";
 import type { ExtensionManifest } from "./extensions";
 
-export { VsCodeExtensionContext as ExtensionContext };
-
 export namespace ExtensionContext {
   let currentContext: vscode.ExtensionContext | undefined;
+
+  /**
+   * Alias to {@link vscode.ExtensionContext} to avoid name clash
+   */
+  export type Type = vscode.ExtensionContext;
 
   export function get() {
     assertNotNull(currentContext, `Extension is not activated`);
