@@ -499,25 +499,23 @@ export class Tree<T extends TreeNode = TreeNode>
           : undefined;
         const pathSegments = normalizeArray(node.getUriPathSegments?.());
         if (pathSegments.length > 0) {
-          assertNotNull(metadata.parent, `Node only defines path segments but has no parent`, node);
-          const parentUri = parentTreeItem?.resourceUri;
-          if (!parentUri)
-            throw new LoggableError(
-              `Node only defines path segments but parent node does not provide resourceUri`,
-              { data: [node] },
-            );
-          const resourceId = URI.appendPath(parentUri, ...pathSegments);
-          // usually user should not define both treeItem.resourceId and getUriPathSegments
-          // but in certain cases like StaticTreeNode resourceId will be calculated and filled into treeItem
           if (treeItem.resourceUri) {
-            assert(
-              URI.equals(treeItem.resourceUri, resourceId),
-              `Static TreeItem.resourceUri does not match one calculated with getUriPathSegments`,
-              treeItem,
-              resourceId,
+            treeItem.resourceUri = URI.appendPath(treeItem.resourceUri, ...pathSegments);
+          } else {
+            assertNotNull(
+              metadata.parent,
+              `Node only defines path segments but has no parent`,
+              node,
             );
+            const parentUri = parentTreeItem?.resourceUri;
+            if (!parentUri)
+              throw new LoggableError(
+                `Node only defines path segments but parent node does not provide resourceUri`,
+                { data: [node] },
+              );
+            const resourceId = URI.appendPath(parentUri, ...pathSegments);
+            treeItem.resourceUri = resourceId;
           }
-          treeItem.resourceUri = resourceId;
         }
 
         metadata.treeItem = treeItem;
