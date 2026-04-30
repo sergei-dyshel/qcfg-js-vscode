@@ -7,10 +7,21 @@ import { When } from "./when";
 
 export type FileDecorator<T> = (_: T) => vscode.ProviderResult<vscode.FileDecoration>;
 
+/**
+ * Construct and parse URIs that are used to identify resources of special type.
+ */
 export class UriFactory<S extends Flat.Schema> {
   constructor(
+    /** Unique URI scheme */
     public readonly scheme: string,
+    /** Schema for objects that are referenced by this URI */
     private readonly querySchema: Flat.Class<S>,
+    /**
+     * Function that constructos path out of data object (optional).
+     *
+     * This part is optional and can be used to specify filename to be display in vscode editor that
+     * renders a document with given URI.
+     */
     private dataToPath?: (data: Flat.Object<S>) => string,
   ) {}
 
