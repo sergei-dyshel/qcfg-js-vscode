@@ -2,10 +2,7 @@ import type { Flat } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import * as vscode from "vscode";
-import { reportErrorsNoRethrow } from "./error-handling";
 import { When } from "./when";
-
-export type FileDecorator<T> = (_: T) => vscode.ProviderResult<vscode.FileDecoration>;
 
 /**
  * Construct and parse URIs that are used to identify resources of special type.
@@ -124,44 +121,5 @@ export class ReadOnlyFileSystemProvider<S extends Flat.Schema>
     _options: { readonly overwrite: boolean },
   ): void | Thenable<void> {
     throw new Error("Method not implemented.");
-  }
-}
-
-export class SimpleUriDecorationProvider {
-  protected onDidChangeEmitter = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
-  onDidChangeFileDecorations = this.onDidChangeEmitter.event;
-
-  constructor(
-    public readonly scheme: string,
-    private readonly decorate: FileDecorator<string>[],
-  ) {}
-
-  createUri(path: string) {
-    return vscode.Uri.from({ scheme: this.scheme, path });
-  }
-
-  register() {
-    return vscode.Disposable.from(
-      this.onDidChangeEmitter,
-      ...this.decorate.map((decorate) =>
-        vscode.window.registerFileDecorationProvider({
-          onDidChangeFileDecorations: this.onDidChangeEmitter.event,
-          provideFileDecoration: reportErrorsNoRethrow(
-            (uri: vscode.Uri, _token: vscode.CancellationToken) => {
-              if (uri.scheme !== this.scheme) return;
-              return decorate(uri.path);
-            },
-          ),
-        }),
-      ),
-    );
-  }
-
-  didChange(...paths: string[]) {
-    this.onDidChangeEmitter.fire(paths.map((path) => this.createUri(path)));
-  }
-
-  didChangeUri(...uris: vscode.Uri[]) {
-    this.onDidChangeEmitter.fire(uris);
   }
 }
