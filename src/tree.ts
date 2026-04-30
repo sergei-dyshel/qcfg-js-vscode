@@ -398,7 +398,7 @@ export class Tree<T extends TreeNode = TreeNode>
       return;
     }
     yield root;
-    for (const child of (await this.getChildren(root)) ?? [])
+    for (const child of this.getMetadata(root).children ?? [])
       for await (const node of this.iterateNodes(child)) yield node;
   }
 
