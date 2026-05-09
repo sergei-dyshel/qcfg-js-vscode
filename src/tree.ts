@@ -375,6 +375,10 @@ export class Tree<T extends TreeNode = TreeNode>
     this.getTree(node).dataChanged(node);
   }
 
+  static updateDecorations(node: TreeNode, propogateToParent = false) {
+    this.getTree(node).updateDecorations(node, propogateToParent);
+  }
+
   updateDecorations(node: T, propogateToParent = false) {
     const metadata = this.getMetadata(node);
     assertNotNull(
