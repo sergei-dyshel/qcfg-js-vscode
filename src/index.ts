@@ -6,6 +6,7 @@ export * from "./location";
 export * from "./log-channel";
 export * from "./logging";
 export * from "./misc";
+export * from "./modules";
 export { Commands } from "./namespaces/commands";
 export { Message } from "./namespaces/message";
 export * from "./package-json";
