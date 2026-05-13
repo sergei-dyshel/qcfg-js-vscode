@@ -183,8 +183,8 @@ export function newTreeItem(
   treeItem.collapsibleState =
     params.expanded !== undefined
       ? params.expanded
-        ? Tree.EXPANDED
-        : Tree.COLLAPSED
+        ? TreeItemCollapsibleState.Expanded
+        : TreeItemCollapsibleState.Collapsed
       : params.collapsibleState;
   return treeItem;
 }
@@ -275,9 +275,6 @@ export class Tree<T extends TreeNode = TreeNode>
   private promise?: Promise<T[]>;
 
   protected decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
-
-  static readonly EXPANDED = TreeItemCollapsibleState.Expanded;
-  static readonly COLLAPSED = TreeItemCollapsibleState.Collapsed;
 
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;
