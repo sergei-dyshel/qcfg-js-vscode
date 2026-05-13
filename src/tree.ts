@@ -1,6 +1,7 @@
 import { InstanceLogger, type Logger, ModuleLogger } from "@sergei-dyshel/node/logging";
 import { DisposableContainer } from "@sergei-dyshel/typescript";
 import { mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
+import { enumUtil } from "@sergei-dyshel/typescript/enum";
 import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty } from "@sergei-dyshel/typescript/object";
 import type { Arrayable, Awaitable, WithRequired } from "@sergei-dyshel/typescript/types";
@@ -25,7 +26,7 @@ import {
   window,
 } from "vscode";
 import { libraryLogger } from "./common";
-import { reportErrorsAndRethrow, reportErrorsNoRethrow } from "./error-handling";
+import { listen, reportErrorsAndRethrow, reportErrorsNoRethrow } from "./error-handling";
 import { Commands } from "./namespaces/commands";
 import { URI } from "./uri";
 
@@ -87,6 +88,9 @@ export interface TreeNode {
     tooltip?: string | MarkdownString;
     command?: Command;
   }>;
+
+  onExpanded?(): void;
+  onCollapsed?(): void;
 }
 
 interface StaticTreeNodeParams {
@@ -274,7 +278,10 @@ export class Tree<T extends TreeNode = TreeNode>
   private data: T[] = [];
   private promise?: Promise<T[]>;
 
-  protected decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
+  private decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
+
+  /** Remember collapsible stats of each node by its id (see {@link treeItemId)}) */
+  private collapsibleState = new Map<string, TreeItemCollapsibleState>();
 
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;
@@ -295,6 +302,7 @@ export class Tree<T extends TreeNode = TreeNode>
       treeDataProvider: this,
       dragAndDropController: options?.allowDragAndDrop ? this : undefined,
     });
+    // BUG: make event listeners disposable
     this.treeView.onDidChangeSelection(
       reportErrorsNoRethrow((event: TreeViewSelectionChangeEvent<T>) =>
         this.onDidChangeSelection(event),
@@ -304,6 +312,12 @@ export class Tree<T extends TreeNode = TreeNode>
       reportErrorsNoRethrow((event: TreeCheckboxChangeEvent<T>) =>
         this.onDidChangeCheckboxState(event),
       ),
+    );
+    listen(this.treeView.onDidCollapseElement, (event) =>
+      this.updateCollapsibleState(event.element, TreeItemCollapsibleState.Collapsed),
+    );
+    listen(this.treeView.onDidExpandElement, (event) =>
+      this.updateCollapsibleState(event.element, TreeItemCollapsibleState.Expanded),
     );
     this.registerDisposable(this.treeView);
     if (options?.decorationNames) {
@@ -392,6 +406,32 @@ export class Tree<T extends TreeNode = TreeNode>
       this.updateDecorations(metadata.parent, propogateToParent);
   }
 
+  private updateCollapsibleState(node: T, state: TreeItemCollapsibleState) {
+    const treeItem = this.getMetadata(node).treeItem;
+    assertNotNull(treeItem, "No metadata.treeItem for expanded/collapsed node", node);
+    const id = treeItemId(treeItem);
+    if (!id) return;
+    const prevState = this.collapsibleState.get(id);
+    assertNotNull(prevState, "No saved collapsible state for node", node);
+    const expectedState =
+      state === TreeItemCollapsibleState.Collapsed
+        ? TreeItemCollapsibleState.Expanded
+        : TreeItemCollapsibleState.Collapsed;
+    assert(
+      prevState === expectedState,
+      `Wrong previuos collapsible state on expand/collapse: expected ${collapsibleStateStr(expectedState)}, got ${collapsibleStateStr(prevState)}`,
+      node,
+      treeItem,
+    );
+    this.collapsibleState.set(id, state);
+
+    if (state === TreeItemCollapsibleState.Expanded) {
+      if (node.onExpanded) node.onExpanded();
+    } else {
+      if (node.onCollapsed) node.onCollapsed();
+    }
+  }
+
   async *iterateNodes(root?: T): AsyncIterableIterator<T> {
     if (!root) {
       for (const root of await this.getData())
@@ -461,6 +501,23 @@ export class Tree<T extends TreeNode = TreeNode>
     return this.getMetadata(node).treeItem?.resourceUri;
   }
 
+  /**
+   * Get {@link TreeItemCollapsibleState} of node.
+   *
+   * This state is tracked according to initial {@link TreeItem.collapsibleState} and
+   * expanded/collapsed events.
+   *
+   * When node is not yet processed by {@link TreeDataProvider.getTreeItem} or we can not infer
+   * unique ID, return `undefined`.
+   */
+  getCollapsibleState(node: T) {
+    const treeItem = this.getMetadata(node).treeItem;
+    if (!treeItem) return undefined;
+    const id = treeItemId(treeItem);
+    if (!id) return undefined;
+    return this.collapsibleState.get(id);
+  }
+
   /*
    * TreeDataProvider impl
    */
@@ -520,6 +577,17 @@ export class Tree<T extends TreeNode = TreeNode>
         }
 
         metadata.treeItem = treeItem;
+        const id = treeItemId(treeItem);
+        if (id) {
+          const prevState = this.collapsibleState.get(id);
+          // we can override non-leaf node to be leaf
+          if (isLeaf(prevState)) {
+            this.collapsibleState.set(
+              id,
+              treeItem.collapsibleState ?? TreeItemCollapsibleState.None,
+            );
+          }
+        }
 
         if (node.getDecorations) {
           const uri = treeItem.resourceUri;
@@ -554,6 +622,15 @@ export class Tree<T extends TreeNode = TreeNode>
           return this.data;
         }
         const metadata = this.getMetadata(node);
+        const treeItem = metadata.treeItem;
+        if (treeItem) {
+          assert(
+            !isLeaf(treeItem.collapsibleState),
+            "TreeDataProvider.getChildren callsed a node",
+            treeItem,
+          );
+        }
+
         metadata.children = ((await node.getChildren?.()) ?? []) as T[];
         for (const child of metadata.children) this.getMetadata(child).parent = node;
         return metadata.children;
@@ -663,4 +740,21 @@ export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   children?: T[];
   parent?: T;
   decorations?: Record<string, FileDecoration | undefined> | undefined;
+}
+
+/**
+ * Get unique tree item ID that vscode uses to remember decorations, collapsible state etc.
+ *
+ * Unlike vscode we don't use {@link TreeItem.label} as its unlikely to be unique.
+ */
+function treeItemId(treeItem: TreeItem) {
+  return treeItem.id ?? treeItem.resourceUri?.toString(true /* skipEncoding */);
+}
+
+function collapsibleStateStr(state: TreeItemCollapsibleState) {
+  return enumUtil(TreeItemCollapsibleState).getKeyOrThrow(state);
+}
+
+function isLeaf(state?: TreeItemCollapsibleState) {
+  return state === TreeItemCollapsibleState.None || state === undefined;
 }
