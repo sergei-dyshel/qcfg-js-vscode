@@ -15,6 +15,7 @@ import {
   LogLevel,
   LogLevels,
   type LogRecord,
+  LogSerialize,
   registerLogHandlers,
   RootLogger,
   type SerializeOptions,
@@ -22,7 +23,6 @@ import {
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import { mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
-import { inspect } from "node:util";
 import { type LogOutputChannel, window } from "vscode";
 import { ExtensionContext } from "./extension-context";
 import { setLogChannel, showLogChannel } from "./log-channel";
@@ -31,6 +31,12 @@ import { openPathExternal, type OpenPathExternalConfig } from "./open-external";
 import { GenericQuickPick } from "./quick-pick";
 
 const logger = RootLogger.get();
+
+/** Max length of log argument before truncation */
+const MAX_ARG_LENGTH = 1024;
+
+/** Max number of lines log argument before truncation */
+const MAX_ARG_LINES = 6;
 
 let consoleHandler: LogHandler | undefined;
 
@@ -51,8 +57,7 @@ export async function configureLogging(name: string) {
   const channelHandler = new LogOutputChannelLogHandler(channel, {
     formatter: {
       template: [LogFormat.module, LogFormat.instance, LogFormat.message],
-      serializeArgs: true,
-      serialize: inspect,
+      serialize: LogSerialize.limitLength({ maxLength: MAX_ARG_LENGTH, maxLines: MAX_ARG_LINES }),
     },
   });
 
@@ -177,8 +182,8 @@ async function promptForLevel(handler: LogHandler, name: string) {
 /**
  * Log handler that logs to vscode output channel.
  *
- * Leaving {@link SerializeOptions.serializeArgs} as false will force using vscode's builtin
- * serialization (`JSON.stringify`).
+ * Leaving {@link SerializeOptions.serialize} unset will force using vscode's builtin serialization
+ * (`JSON.stringify`).
  *
  * Also {@link BaseLogFormatOptions.separator} must be either space (default) or tab, due to [parsing
  * regex]{@link https://github.com/sergei-dyshel/vscode/blob/072586267e68ece9a47aa43f8c108e0dcbf44622/src/vs/workbench/contrib/output/common/outputChannelModel.ts#L29}
