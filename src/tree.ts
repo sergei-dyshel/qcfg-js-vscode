@@ -1,6 +1,6 @@
 import { InstanceLogger, type Logger, ModuleLogger } from "@sergei-dyshel/node/logging";
 import { DisposableContainer } from "@sergei-dyshel/typescript";
-import { mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
+import { arrayFindDuplicates, mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
 import { enumUtil } from "@sergei-dyshel/typescript/enum";
 import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty } from "@sergei-dyshel/typescript/object";
@@ -283,8 +283,22 @@ export class Tree<T extends TreeNode = TreeNode>
   /** Remember collapsible stats of each node by its id (see {@link treeItemId)}) */
   private collapsibleState = new Map<string, TreeItemCollapsibleState>();
 
+  /**
+   * Resource URIs of all nodes that ever existed in the tree.
+   *
+   * Can be used by URI-based providers to quickly check if URI belongs to the tree .
+   *
+   * NOTE: URIs are never removed from this set, only added to.
+   */
+  private allUris = new Set<string>();
+
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;
+    return this.data;
+  }
+
+  private getDataSync(): T[] {
+    if (this.promise) return [];
     return this.data;
   }
 
@@ -292,6 +306,11 @@ export class Tree<T extends TreeNode = TreeNode>
     viewId: string,
     options?: Pick<TreeViewOptions<void>, "manageCheckboxStateManually"> & {
       allowDragAndDrop?: boolean;
+      /**
+       * List of decoration names that are returned by nodes' {@link TreeNode.getDecorations} method.
+       *
+       * NOTE: Order does matter, for example decoration that sets the color must be listed the last
+       */
       decorationNames?: readonly string[];
     },
   ) {
@@ -321,16 +340,22 @@ export class Tree<T extends TreeNode = TreeNode>
     );
     this.registerDisposable(this.treeView);
     if (options?.decorationNames) {
+      const dups = arrayFindDuplicates(options.decorationNames);
+      assert(dups.length === 0, `Duplicate decoration names: ${dups.join(", ")}`);
       this.registerDisposable(
         ...options.decorationNames.map((name) =>
           window.registerFileDecorationProvider({
             onDidChangeFileDecorations: this.decorationChangeEmitter.event,
-            provideFileDecoration: async (uri: Uri, _token: CancellationToken) => {
-              const node = await this.findFirstNode((node) => {
-                const resourceUri = this.getMetadata(node).treeItem?.resourceUri;
-                return resourceUri ? URI.equals(uri, resourceUri) : false;
-              });
+            provideFileDecoration: reportErrorsAndRethrow((uri: Uri, _token: CancellationToken) => {
+              /**
+               * Decoration providers are global, i.e. each provider gets called for each URI. Use
+               * cached set of URIs for quick filtering.
+               */
+              if (!this.allUris.has(uri.toString())) return;
+
+              const node = this.findNodeByUri(uri);
               if (!node) return;
+
               const metadata = this.getMetadata(node);
               if (!metadata.decorations && node.getDecorations) {
                 metadata.decorations = node.getDecorations() ?? {};
@@ -343,7 +368,7 @@ export class Tree<T extends TreeNode = TreeNode>
               }
               if (metadata.decorations) return metadata.decorations[name];
               return;
-            },
+            }),
           }),
         ),
       );
@@ -393,15 +418,15 @@ export class Tree<T extends TreeNode = TreeNode>
   updateDecorations(node: T, propogateToParent = false) {
     const metadata = this.getMetadata(node);
     assertNotNull(
-      !metadata.treeItem,
+      metadata.treeItem,
       "Can not update decorations on node which have not called getTreeItem yet",
     );
     assertNotNull(
-      !metadata.treeItem?.resourceUri,
+      metadata.treeItem.resourceUri,
       "Can not update decorations on node that does not provide resourceUri",
     );
     metadata.decorations = undefined;
-    this.decorationChangeEmitter.fire(metadata.treeItem?.resourceUri);
+    this.decorationChangeEmitter.fire(metadata.treeItem.resourceUri);
     if (propogateToParent && metadata.parent)
       this.updateDecorations(metadata.parent, propogateToParent);
   }
@@ -432,19 +457,18 @@ export class Tree<T extends TreeNode = TreeNode>
     }
   }
 
-  async *iterateNodes(root?: T): AsyncIterableIterator<T> {
+  *iterateNodes(root?: T): IterableIterator<T> {
     if (!root) {
-      for (const root of await this.getData())
-        for await (const node of this.iterateNodes(root)) yield node;
+      for (const root of this.getDataSync()) for (const node of this.iterateNodes(root)) yield node;
       return;
     }
     yield root;
     for (const child of this.getMetadata(root).children ?? [])
-      for await (const node of this.iterateNodes(child)) yield node;
+      for (const node of this.iterateNodes(child)) yield node;
   }
 
-  async findFirstNode(condition: (_: T) => boolean, root?: T) {
-    for await (const node of this.iterateNodes(root)) if (condition(node)) return node;
+  findFirstNode(condition: (_: T) => boolean, root?: T) {
+    for (const node of this.iterateNodes(root)) if (condition(node)) return node;
     return undefined;
   }
 
@@ -454,7 +478,7 @@ export class Tree<T extends TreeNode = TreeNode>
    * Prefer to use Tree object directly (from code context) instead of this function.
    */
   static getTree<T extends TreeNode>(node: T) {
-    return this.getMetadata(node).tree;
+    return this.getExistingMetadata(node).tree;
   }
 
   private clearMetadata(node: T, recursive: boolean) {
@@ -472,9 +496,13 @@ export class Tree<T extends TreeNode = TreeNode>
     return objectGetOrSetProperty(node, "__tree", () => new TreeNodeMetadata<T>(this));
   }
 
-  private static getMetadata<T extends TreeNode>(node: T) {
+  private static getExistingMetadataSafe<T extends TreeNode>(node: T) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    const metadata = (node as any).__tree as TreeNodeMetadata<T> | undefined;
+    return (node as any).__tree as TreeNodeMetadata<T> | undefined;
+  }
+
+  private static getExistingMetadata<T extends TreeNode>(node: T) {
+    const metadata = this.getExistingMetadataSafe(node);
     assertNotNull(metadata, "Node does not have metadata yet", node);
     return metadata;
   }
@@ -483,8 +511,7 @@ export class Tree<T extends TreeNode = TreeNode>
    * Should be used for debugging only.
    */
   static getViewItemMetadata(node: any) {
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unsafe-member-access
-    return (node as any).__tree as TreeNodeMetadata | undefined;
+    return this.getExistingMetadataSafe(node);
   }
 
   private onDidChangeSelection(event: TreeViewSelectionChangeEvent<T>) {
@@ -499,6 +526,13 @@ export class Tree<T extends TreeNode = TreeNode>
 
   getResourceUri(node: T) {
     return this.getMetadata(node).treeItem?.resourceUri;
+  }
+
+  private findNodeByUri(uri: Uri) {
+    return this.findFirstNode((node) => {
+      const resourceUri = this.getMetadata(node).treeItem?.resourceUri;
+      return resourceUri ? URI.equals(uri, resourceUri) : false;
+    });
   }
 
   /**
@@ -577,6 +611,11 @@ export class Tree<T extends TreeNode = TreeNode>
         }
 
         metadata.treeItem = treeItem;
+
+        if (treeItem.resourceUri) {
+          this.allUris.add(treeItem.resourceUri.toString());
+        }
+
         const id = treeItemId(treeItem);
         if (id) {
           const prevState = this.collapsibleState.get(id);
@@ -596,7 +635,14 @@ export class Tree<T extends TreeNode = TreeNode>
             `Can not have getDecorations defined on node which doesn't provide resourceUri`,
             node,
           );
-          this.decorationChangeEmitter.fire(uri);
+          /**
+           * If node is not reachable, then we probably cleared metadata on one of its parents, and
+           * decoration provider won't be able to find it anyway, so ther is not point to emit
+           * change
+           */
+          if (this.findNodeByUri(uri)) {
+            this.decorationChangeEmitter.fire(uri);
+          }
         }
 
         return treeItem;
@@ -632,7 +678,17 @@ export class Tree<T extends TreeNode = TreeNode>
         }
 
         metadata.children = ((await node.getChildren?.()) ?? []) as T[];
-        for (const child of metadata.children) this.getMetadata(child).parent = node;
+        for (const child of metadata.children) {
+          const childMetadata = this.getMetadata(child);
+          childMetadata.parent = node;
+          /**
+           * We fire decoration change in `getTreeItem` for too but if parent metadata is cleared we
+           * won't be able to find the node until `getChildren` is resolved
+           */
+          if (childMetadata.treeItem?.resourceUri) {
+            this.decorationChangeEmitter.fire(childMetadata.treeItem.resourceUri);
+          }
+        }
         return metadata.children;
       },
       { prefix: "getChildren failed: " },
@@ -694,7 +750,7 @@ export class Tree<T extends TreeNode = TreeNode>
       const dtItem = dataTransfer.get(this.mimeType);
       assertNotNull(dtItem, `No DataTransferItem for tree's MIME type`);
       const sourceUri = dtItem.value as string;
-      const source = await this.findFirstNode(
+      const source = this.findFirstNode(
         (node) =>
           this.getMetadata(node).treeItem?.resourceUri?.toString(true /* skipEncoding */) ===
           sourceUri,
@@ -729,9 +785,7 @@ export namespace Tree {
    *       }
    *     }
    */
-  export type Decorations<T extends string = string> = Partial<
-    Record<T, FileDecoration | undefined>
-  >;
+  export type Decorations<T extends string = string> = Record<T, FileDecoration | undefined>;
 }
 
 export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
