@@ -417,16 +417,10 @@ export class Tree<T extends TreeNode = TreeNode>
 
   updateDecorations(node: T, propogateToParent = false) {
     const metadata = this.getMetadata(node);
-    assertNotNull(
-      metadata.treeItem,
-      "Can not update decorations on node which have not called getTreeItem yet",
-    );
-    assertNotNull(
-      metadata.treeItem.resourceUri,
-      "Can not update decorations on node that does not provide resourceUri",
-    );
     metadata.decorations = undefined;
-    this.decorationChangeEmitter.fire(metadata.treeItem.resourceUri);
+    if (metadata.treeItem?.resourceUri) {
+      this.decorationChangeEmitter.fire(metadata.treeItem.resourceUri);
+    }
     if (propogateToParent && metadata.parent)
       this.updateDecorations(metadata.parent, propogateToParent);
   }
