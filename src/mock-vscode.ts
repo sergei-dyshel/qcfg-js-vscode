@@ -45,6 +45,8 @@ export class TabInputTextDiff {}
 
 export class TabInputTextMultiDiff {}
 
+export class TabInputWebview {}
+
 export class ProgressLocation {}
 
 export class Disposable {}
