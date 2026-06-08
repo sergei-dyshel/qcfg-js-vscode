@@ -81,6 +81,8 @@ export namespace BuiltinIcon {
   export const PROJECT = new Icon("project");
   export const MENTION = new Icon("mention");
   export const LINK_EXTERNAL = new Icon("link-external");
+  export const CHROME_MAXIMIZE = new Icon("chrome-maximize");
+  export const LIGHTBULB_SPARKLE = new Icon("lightbulb-sparkle");
 }
 
 export class FontIcon extends Icon {
