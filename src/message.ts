@@ -91,8 +91,8 @@ export async function confirmWithConfig(
       await property.update("always", true);
       return true;
     case "Never":
-      await property.update("never", true);
-      return true;
+      await property.update("never", true /* global */);
+      return false;
   }
 }
 
