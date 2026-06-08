@@ -70,6 +70,13 @@ export interface Property<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
    * the bottom of the dropdown menu corresponding to each enum item.
    */
   enumDescriptions?: string[];
+
+  /**
+   * Show text area for string value
+   *
+   * See {@link ExtensionPackageJson.ConfigurationProperty.EditPresentation}
+   */
+  multilineText?: boolean;
 }
 
 /**
@@ -233,6 +240,7 @@ function generatePropertyManifest(
     ),
     order,
     ...omit(property, "schema"),
+    ...(property.multilineText ? { editPresentation: "multilineText" } : {}),
   };
 }
 
