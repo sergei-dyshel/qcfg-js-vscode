@@ -233,6 +233,8 @@ export const inMultiDiffEditor = activeEditor.equals("multiDiffEditor");
 export const fileResourceScheme = resourceScheme.equals("file");
 export const remoteResourceScheme = resourceScheme.equals("vscode-remote");
 
+export const activeWebviewPanelId = new StringContext("activeWebviewPanelId");
+
 /** Extension is running in development mode */
 export const isDevelopment = new BooleanContext("isDevelopment");
 
