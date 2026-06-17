@@ -4,7 +4,6 @@
 
 import { AnsiColor } from "@sergei-dyshel/node/ansi-color";
 import {
-  configureLogging as baseConfigureLogging,
   type BaseLogFormatOptions,
   type BaseLogFormatterOptions,
   ConsoleAppender,
@@ -84,9 +83,7 @@ export async function configureLogging(name: string) {
     },
   });
 
-  baseConfigureLogging({
-    handlers: [consoleHandler, channelHandler],
-  });
+  registerLogHandlers(consoleHandler, channelHandler);
 
   logFilePath = await getLogFilePath(name);
   if (logFilePath) {
