@@ -16,6 +16,7 @@ export * from "./quick-pick";
 export * from "./quick-pick-persistent";
 export * from "./remote-dev";
 export * from "./tabs";
+export { Tasks } from "./tasks-ns";
 export { URI } from "./uri";
 export * from "./window";
 export * from "./workspace";
