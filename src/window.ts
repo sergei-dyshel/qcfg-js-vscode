@@ -24,15 +24,17 @@ export function getWindowTitle(): string | undefined {
   return title ? expandTitle(root, title) : getWorkspaceRootName(root);
 }
 
+// IMPROVE: improve this logic
 /**
  * Expand placeholders in `window.title` value, or basename of workspace root if empty. Unlike in
  * real title, remote name is never included.
  *
  * If title can not be expanded, return result of {@link getWorkspaceRoot}.
  *
+ * Tries to mimic vscode's code and produce exactly the same string.
+ *
  * See
- * {@link https://github.com/sergei-dyshel/vscode/blob/78a1c2301661c322bac61f1db87d7c950705bedb/src/vs/workbench/browser/parts/titlebar/windowTitle.ts#L345}
- * for all available placeholders.
+ * https://github.com/microsoft/vscode/blob/main/src/vs/workbench/browser/parts/titlebar/windowTitle.ts#L345.
  */
 function expandTitle(root: string, title: string): string {
   const rootName = getWorkspaceRootName(root);
