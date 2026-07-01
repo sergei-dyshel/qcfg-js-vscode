@@ -10,6 +10,7 @@ import {
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
 import type { TextEditor, TextEditorEdit } from "vscode";
 import * as vscode from "vscode";
+import { openDeveloperTools } from "./builtin-commands";
 import { ExtensionContext } from "./extension-context";
 import { showLogChannel } from "./log-channel";
 import { Message } from "./namespaces/message";
@@ -28,22 +29,43 @@ interface ReportErrorsParams {
   prefix?: string;
 }
 
-export function handleError(err: unknown, options?: { msgPrefix?: string }) {
+export function handleError(
+  err: unknown,
+  options?: {
+    /**
+     * Handle the error as critical one.
+     *
+     * By default (if undefined) - infer from source exception class type.
+     */
+    critical?: boolean;
+    /** Prefix for message shown as notification */
+    msgPrefix?: string;
+    /** Prefix for log message. `null` disables default prefix. */
+    logPrefix?: string | null;
+  },
+) {
   const stackFrameFormat: StackFrameFormatOptions = {
     file: ExtensionContext.inDevelopmentMode() ? "url" : "relative",
   };
 
-  if (causedByInstance(err, UserCancelError)) {
+  // prefer, in this order: empty (if null) => options => default
+  const logPrefix = (default_: string) =>
+    options?.logPrefix === null ? "" : (options?.logPrefix ?? default_ + ": ");
+
+  if (options?.critical !== true && causedByInstance(err, UserCancelError)) {
     logger.logError(err, {
-      prefix: "User aborted: ",
+      prefix: logPrefix("User aborted"),
       level: LogLevel.WARN,
       hideName: true,
       stackFrameFormat,
     });
-  } else if (causedByInstance(err, NonCriticalError)) {
+  } else if (
+    options?.critical !== true &&
+    (options?.critical === false || causedByInstance(err, NonCriticalError))
+  ) {
     const cause = causedByInstance(err, NonCriticalError)!;
     logger.logError(err, {
-      prefix: "Non-critical exception thrown: ",
+      prefix: logPrefix("Non-critical exception thrown"),
       level: cause.severity === "error" ? LogLevel.ERROR : LogLevel.WARN,
       hideName: true,
       stackFrameFormat,
@@ -51,13 +73,20 @@ export function handleError(err: unknown, options?: { msgPrefix?: string }) {
     Message.short(formatError(cause, { hideName: true }));
     // Message.show(cause.severity, formatError(cause, { hideName: true }));
   } else {
-    logger.logError(err, { prefix: "Exception thrown: ", stackFrameFormat, showData: true });
+    logger.logError(err, {
+      prefix: logPrefix("Exception thrown"),
+      stackFrameFormat,
+      showData: true,
+    });
     if (errorMessagesEnabled) {
       const msg = (options?.msgPrefix ?? "") + formatError(err, { showCause: true });
       const showLog = "Show log";
-      void Message.ask("error", msg, showLog).then((result) => {
+      const showConsole = "Show console";
+      void Message.ask("error", msg, showLog, showConsole).then((result) => {
         if (result === showLog) {
           showLogChannel();
+        } else if (result === showConsole) {
+          void openDeveloperTools();
         }
       });
     }
