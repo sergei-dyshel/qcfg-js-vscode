@@ -2,7 +2,12 @@ import { InstanceLogger, type Logger, ModuleLogger } from "@sergei-dyshel/node/l
 import { DisposableContainer } from "@sergei-dyshel/typescript";
 import { arrayFindDuplicates, mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
 import { enumUtil } from "@sergei-dyshel/typescript/enum";
-import { assert, assertNotNull, LoggableError } from "@sergei-dyshel/typescript/error";
+import {
+  assert,
+  AssertionError,
+  assertNotNull,
+  LoggableError,
+} from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty } from "@sergei-dyshel/typescript/object";
 import type { Arrayable, Awaitable, WithRequired } from "@sergei-dyshel/typescript/types";
 import {
@@ -556,7 +561,7 @@ export class Tree<T extends TreeNode = TreeNode>
     return reportErrorsAndRethrow(
       async () => {
         const metadata = this.getMetadata(node);
-        if (metadata.treeItem) return metadata.treeItem;
+        if (metadata.treeItem) return Promise.resolve(metadata.treeItem);
         const treeItem = await node.getTreeItem();
         // this will overwrite checkboxState if it was provided by getTreeItem
         if (node.getChecked)
@@ -589,11 +594,13 @@ export class Tree<T extends TreeNode = TreeNode>
           if (treeItem.resourceUri) {
             treeItem.resourceUri = URI.appendPath(treeItem.resourceUri, ...pathSegments);
           } else {
-            assertNotNull(
-              metadata.parent,
-              `Node only defines path segments but has no parent`,
-              node,
-            );
+            if (!metadata.parent) {
+              throw new AssertionError(
+                `Node only defines path segments but has no parent`,
+                metadata,
+                node,
+              );
+            }
             const parentUri = parentTreeItem?.resourceUri;
             if (!parentUri)
               throw new LoggableError(
@@ -658,7 +665,7 @@ export class Tree<T extends TreeNode = TreeNode>
   async getChildren(node?: T): Promise<T[] | undefined> {
     if (node) {
       const metadata = this.getMetadata(node);
-      if (metadata.children) return metadata.children;
+      if (metadata.children) return Promise.resolve(metadata.children);
     }
 
     return reportErrorsNoRethrow(
