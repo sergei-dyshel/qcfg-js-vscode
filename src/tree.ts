@@ -436,12 +436,13 @@ export class Tree<T extends TreeNode = TreeNode>
       state === TreeItemCollapsibleState.Collapsed
         ? TreeItemCollapsibleState.Expanded
         : TreeItemCollapsibleState.Collapsed;
-    assert(
-      prevState === expectedState,
-      `Wrong previuos collapsible state on expand/collapse: expected ${collapsibleStateStr(expectedState)}, got ${collapsibleStateStr(prevState)}`,
-      node,
-      treeItem,
-    );
+    if (prevState !== expectedState)
+      logger.error(
+        `Wrong previuos collapsible state on expand/collapse: expected ${collapsibleStateStr(expectedState)}, got ${collapsibleStateStr(prevState)}`,
+        node,
+        treeItem,
+      );
+
     this.collapsibleState.set(id, state);
 
     if (state === TreeItemCollapsibleState.Expanded) {
@@ -613,7 +614,14 @@ export class Tree<T extends TreeNode = TreeNode>
         const id = treeItemId(treeItem);
         if (id) {
           const prevState = this.collapsibleState.get(id);
-          // we can override non-leaf node to be leaf
+          /**
+           * If the node was previously a leaf (based on collapsible state, not actual children),
+           * then new collapsible may be valid. But if it already was non-leaf, then we can not mark
+           * it as a leaf just because of collapsible state - its actual state may depend on
+           * expand/collapse actions.
+           *
+           * The open question is: what if actually becomes a leaf, which state should we update?
+           */
           if (isLeaf(prevState)) {
             this.collapsibleState.set(
               id,
