@@ -309,7 +309,7 @@ export class Tree<T extends TreeNode = TreeNode>
 
   createView(
     viewId: string,
-    options?: Pick<TreeViewOptions<void>, "manageCheckboxStateManually"> & {
+    options?: Pick<TreeViewOptions<void>, "manageCheckboxStateManually" | "showCollapseAll"> & {
       allowDragAndDrop?: boolean;
       /**
        * List of decoration names that are returned by nodes' {@link TreeNode.getDecorations} method.
