@@ -192,6 +192,8 @@ export function or(...clauses: readonly (Clause | boolean)[]): Clause {
   return new Or(realClauses);
 }
 
+export function not(clause: boolean): boolean;
+export function not(clause: Clause): Not;
 export function not(clause: Clause | boolean) {
   if (typeof clause === "boolean") return !clause;
   return new Not(clause);
