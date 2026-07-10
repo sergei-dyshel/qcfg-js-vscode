@@ -305,3 +305,10 @@ export async function markdownShowPreview(
     });
   }
 }
+
+/**
+ * Go to specific file inside multi-diff editor
+ */
+export async function multiDiffEditorGoToFile(uri: Uri) {
+  await commands.executeCommand("multiDiffEditor.goToFile", uri);
+}

@@ -77,6 +77,10 @@ export type BaseQuickPickItem = Pick<
  *
  * Unlike original `QuickPick` sets {@link QuickPick.sortByLabel} to `false` by default.
  *
+ * This wrapper is more supposed to be a building block for more specific wrappers. End-users should
+ * use {@link GenericQuickPick} instead, which is somewhat more convenient to use (e.g. doesn't need
+ * `unwrap` callback).
+ *
  * NOTE: Manipulation with items uses boxing/unboxing and iteration so the implementation is not
  * suitable for QuickPicks with large number of items.
  */
