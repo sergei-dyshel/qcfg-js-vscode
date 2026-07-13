@@ -33,7 +33,7 @@ export class DisposableHolder<T extends DisposableLike> implements DisposableLik
  * Should used as superclass.
  */
 export class DisposableCollection implements DisposableLike {
-  constructor(protected readonly disposables: DisposableLike[] = []) {}
+  constructor(readonly disposables: DisposableLike[] = []) {}
 
   dispose() {
     Disposable.from(...this.disposables).dispose();
