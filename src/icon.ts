@@ -37,7 +37,6 @@ export class Icon {
  * Look in https://microsoft.github.io/vscode-codicons/dist/codicon.html
  */
 export namespace BuiltinIcon {
-  export const DELETE = new Icon("delete");
   export const GLOBE = new Icon("globe");
   export const GIT_COMPARE = new Icon("git-compare");
   export const TRASH = new Icon("trash");
@@ -83,6 +82,7 @@ export namespace BuiltinIcon {
   export const LINK_EXTERNAL = new Icon("link-external");
   export const CHROME_MAXIMIZE = new Icon("chrome-maximize");
   export const LIGHTBULB_SPARKLE = new Icon("lightbulb-sparkle");
+  export const RENAME = new Icon("rename");
 }
 
 export class FontIcon extends Icon {
