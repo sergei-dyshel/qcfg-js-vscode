@@ -413,7 +413,10 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   static dataChanged(node: TreeNode) {
-    this.getTree(node).dataChanged(node);
+    const metadata = this.getExistingMetadataSafe(node);
+    // not metadata means tree did not try to access the node yet, it's safe to skip
+    if (!metadata) return;
+    metadata.tree.dataChanged(node);
   }
 
   static updateDecorations(node: TreeNode, propogateToParent = false) {
