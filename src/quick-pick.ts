@@ -1,5 +1,6 @@
 import { arrayFirstOf, arrayGroup } from "@sergei-dyshel/typescript/array";
 import { assert, assertNotNull, notNull } from "@sergei-dyshel/typescript/error";
+import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import type { QuickInputButton, QuickPick, QuickPickItem, QuickPickItemButtonEvent } from "vscode";
 import { Disposable, type Location, QuickPickItemKind, ThemeIcon, window, workspace } from "vscode";
 import { DisposableCollection } from "./disposable";
@@ -247,13 +248,15 @@ export class QuickPickWrapper<T, Q extends BaseQuickPickItem> extends Disposable
   /**
    * Show QuickPick and let user select one item.
    *
+   * @param validate When given, accepted item is validated with this predicate; if it fails, the
+   *   item is not accepted and the QuickPick stays open.
    * @returns Selected item or _undefined_ otherwise
    *
    *   Only works when `canSelectMany = false`.
    */
-  async select(): Promise<T | undefined> {
+  async select(validate?: (item: T) => Awaitable<boolean>): Promise<T | undefined> {
     this.assertCanSelectMany(false);
-    const selected = await this.selectImpl();
+    const selected = await this.selectImpl(validate);
     if (selected) return selected[0];
     return undefined;
   }
@@ -275,7 +278,11 @@ export class QuickPickWrapper<T, Q extends BaseQuickPickItem> extends Disposable
    * the QuickPick.
    */
   async showOnly(onDidAcceptItem: (item: T) => void | Promise<void>): Promise<void> {
-    await this.selectImpl(onDidAcceptItem);
+    await this.selectImpl(async (item) => {
+      await onDidAcceptItem(item);
+      // never accept - QuickPick can only be closed by pressing ESC
+      return false;
+    });
   }
 
   private assertCanSelectMany(expected: boolean) {
@@ -326,17 +333,18 @@ export class QuickPickWrapper<T, Q extends BaseQuickPickItem> extends Disposable
 
   /**
    * @param onDidAcceptItem When given, run when user accepts item (presses ENTER or selects with
-   *   mouse) without hiding QuickPick, only allow closing by pressing ESC
+   *   mouse). Returning `false` rejects the item and leaves the QuickPick open; returning `true`
+   *   accepts the item, hides the QuickPick and resolves.
    */
   private async selectImpl(
-    onDidAcceptItem?: (item: T) => void | Promise<void>,
+    onDidAcceptItem?: (item: T) => Awaitable<boolean>,
   ): Promise<readonly T[] | undefined> {
     let didAccept = false;
     const accepted = await new Promise<boolean>((resolve) => {
       const disposer = Disposable.from(
         listen(this.qp.onDidAccept, async () => {
           if (this.qp.selectedItems.length === 0) return;
-          if (onDidAcceptItem) return onDidAcceptItem(this.selectedItem!);
+          if (onDidAcceptItem && !(await onDidAcceptItem(this.selectedItem!))) return;
           didAccept = true;
           resolve(true);
           this.qp.hide();
@@ -470,10 +478,10 @@ export class QuickPickLocations<T> extends QuickPickWrapper<T, QuickPickLocation
   /**
    * Show modal quick pick. Return selected item of `undefined` if cancelled.
    */
-  override async select(): Promise<T | undefined> {
+  override async select(validate?: (item: T) => Awaitable<boolean>): Promise<T | undefined> {
     const editor = getActiveTextEditor();
     const selection = editor.selection;
-    const selected = await super.select();
+    const selected = await super.select(validate);
     if (selected) {
       const rawSelected = this.rawSelectedItems[0];
       await window.showTextDocument(rawSelected.location.uri, {
