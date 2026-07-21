@@ -1,3 +1,7 @@
+/**
+ * @file Icon helpers and builtin (codicon) icon constants.
+ */
+
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
 import * as vscode from "vscode";
 import { ExtensionContext } from "./extension-context";
@@ -83,6 +87,9 @@ export namespace BuiltinIcon {
   export const CHROME_MAXIMIZE = new Icon("chrome-maximize");
   export const LIGHTBULB_SPARKLE = new Icon("lightbulb-sparkle");
   export const RENAME = new Icon("rename");
+  export const GROUP_BY_REF_TYPE = new Icon("group-by-ref-type");
+  export const UNGROUP_BY_REF_TYPE = new Icon("ungroup-by-ref-type");
+  export const ISSUES = new Icon("issues");
 }
 
 export class FontIcon extends Icon {
