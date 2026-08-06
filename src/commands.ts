@@ -289,6 +289,11 @@ export interface ViewItemMetadata extends ViewMetadata {
   viewItemId?: string;
 }
 
+/**
+ * Register all {@link ViewItemCommand}-decorated methods of a tree view item class.
+ *
+ * Requires the class to define at least one command.
+ */
 export function ViewItem(metadata?: ViewItemMetadata) {
   return makeCommands(metadata, false /* staticMethod */, ViewItem.name, makeViewItemCommand);
 }
