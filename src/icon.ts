@@ -90,6 +90,8 @@ export namespace BuiltinIcon {
   export const GROUP_BY_REF_TYPE = new Icon("group-by-ref-type");
   export const UNGROUP_BY_REF_TYPE = new Icon("ungroup-by-ref-type");
   export const ISSUES = new Icon("issues");
+  export const EYE = new Icon("eye");
+  export const EYE_CLOSED = new Icon("eye-closed");
 }
 
 export class FontIcon extends Icon {
