@@ -16,6 +16,8 @@ import { rangeToIRange } from "./location";
 import { URI } from "./uri";
 import { getActiveTextEditor } from "./window";
 
+// REFACTOR: export this file as BuiltinCommand namespace
+
 export type ContextValue = null | number | string | boolean | string[] | Record<string, any>;
 
 export async function setContext(name: string, value: ContextValue) {
@@ -311,4 +313,22 @@ export async function markdownShowPreview(
  */
 export async function multiDiffEditorGoToFile(uri: Uri) {
   await commands.executeCommand("multiDiffEditor.goToFile", uri);
+}
+
+/**
+ * Get list of all command palette actions
+ *
+ * See:
+ * https://github.com/sergei-dyshel/vscode/blob/fc3def6774c76082adf699d366f31a557ce5573f/src/vs/workbench/contrib/preferences/browser/preferencesActions.ts#L235
+ */
+export async function getAllCommands(filterByPrecondition?: boolean) {
+  return commands.executeCommand("_getAllCommands", filterByPrecondition) as Promise<
+    {
+      command: string;
+      label: string;
+      description?: string;
+      precondition?: string;
+      keybinding: string;
+    }[]
+  >;
 }
