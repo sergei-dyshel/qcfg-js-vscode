@@ -314,6 +314,10 @@ export class Tree<T extends TreeNode = TreeNode>
       /**
        * List of decoration names that are returned by nodes' {@link TreeNode.getDecorations} method.
        *
+       * Names must be unique across the whole view, including all types of nodes shown in it —
+       * duplicates are an assertion error. Two node types decorating the same aspect therefore need
+       * distinct names, e.g. `reviewStatus` on one and `revisionStatus` on the other.
+       *
        * NOTE: Order does matter, for example decoration that sets the color must be listed the last
        */
       decorationNames?: readonly string[];
