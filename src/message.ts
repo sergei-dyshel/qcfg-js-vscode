@@ -22,6 +22,18 @@ function showImpl<T extends string>(
   return func(message, options, ...items);
 }
 
+async function selectImpl<T>(
+  askFn: typeof ask,
+  severity: Severity,
+  message: string,
+  items: [item: string, callback: () => Awaitable<T>][],
+): Promise<T | undefined> {
+  const answer = await askFn(severity, message, ...items.map(([item]) => item));
+  if (!answer) return;
+  const [_, callback] = items.find(([item]) => item === answer)!;
+  return await callback();
+}
+
 export function show(severity: Severity, message: string) {
   void showImpl(severity, message, {});
 }
@@ -46,18 +58,29 @@ export async function select<T>(
   message: string,
   ...items: [item: string, callback: () => Awaitable<T>][]
 ): Promise<T | undefined> {
-  const answer = await ask(severity, message, ...items.map(([item]) => item));
-  if (!answer) return;
-  const [_, callback] = items.find(([item]) => item === answer)!;
-  return await callback();
+  return selectImpl(ask, severity, message, items);
 }
 
+/**
+ * Like {@link ask} but shows the message as a modal dialog.
+ */
 export function askModal<T extends readonly string[]>(
   severity: Severity,
   message: string,
   ...items: T
 ): Thenable<(typeof items)[number] | undefined> {
   return showImpl(severity, message, { modal: true }, ...items);
+}
+
+/**
+ * Like {@link select} but shows the message as a modal dialog.
+ */
+export async function selectModal<T>(
+  severity: Severity,
+  message: string,
+  ...items: [item: string, callback: () => Awaitable<T>][]
+): Promise<T | undefined> {
+  return selectImpl(askModal, severity, message, items);
 }
 
 export async function confirmWithConfig(
