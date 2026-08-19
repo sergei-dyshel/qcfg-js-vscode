@@ -1,3 +1,14 @@
+/**
+ * @file Typed wrappers over VSCode's persistent storage (mementos).
+ *
+ *   Exposes single-value and keyed-object storage in either global or workspace scope, along with
+ *   access to the underlying memento and on-disk storage path.
+ *
+ *   Storage keys are already scoped to the extension by VSCode, so they need no extension-specific
+ *   prefix — name them after what they store and nothing more. Can add version when the stored
+ *   format actually changes incompatibly and the old value must be ignored.
+ */
+
 import type { Memento } from "vscode";
 import { ExtensionContext } from "./extension-context";
 
@@ -51,6 +62,43 @@ export class PersistentState<T> implements PersistentStorage<T> {
 
   async delete(): Promise<void> {
     return this.memento().update(this.key, undefined);
+  }
+
+  private memento(): Memento {
+    return getMemento(this.scope);
+  }
+}
+
+export class PersistentObject<T> {
+  constructor(
+    /** Name of key in persistent storage */
+    private readonly key: string,
+    /** Scope of persistent storage */
+    private readonly scope: PersistentScope,
+  ) {}
+
+  get(key: string): T | undefined {
+    const obj = this.object();
+    return obj ? obj[key] : undefined;
+  }
+
+  async set(key: string, value: T) {
+    const obj = this.object() ?? {};
+    obj[key] = value;
+    await this.memento().update(this.key, obj);
+  }
+
+  async delete(key: string) {
+    const obj = this.object();
+    if (obj) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete obj[key];
+      await this.memento().update(this.key, obj);
+    }
+  }
+
+  private object() {
+    return this.memento().get<Record<string, T>>(this.key);
   }
 
   private memento(): Memento {
