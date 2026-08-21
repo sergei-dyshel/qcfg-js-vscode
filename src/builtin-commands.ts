@@ -1,16 +1,14 @@
 /** @file Special vscode commands defined as functions. */
 
-import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
+import { assert, assertNotNull, fail } from "@sergei-dyshel/typescript/error";
 import {
   commands,
-  TabInputTextMultiDiff,
   Uri,
-  window,
+  ViewColumn,
   type FormattingOptions,
   type Range,
   type TextDocumentShowOptions,
   type TextEdit,
-  type ViewColumn,
 } from "vscode";
 import { rangeToIRange } from "./location";
 import { URI } from "./uri";
@@ -24,8 +22,64 @@ export async function setContext(name: string, value: ContextValue) {
   await commands.executeCommand("setContext", name, value);
 }
 
+/** Various directions for editor/tab-group navigation/movement */
+export enum ViewDirection {
+  Last = "Last",
+}
+
+/**
+ * `workbench.action.focus*EditorGroup`
+ */
+export async function focusEditorGroup(viewColumn: ViewColumn | ViewDirection.Last) {
+  switch (viewColumn) {
+    case ViewDirection.Last:
+      return commands.executeCommand("workbench.action.focusLastEditorGroup");
+    case ViewColumn.Active:
+      return commands.executeCommand("workbench.action.focusActiveEditorGroup");
+    case ViewColumn.Beside:
+      fail("ViewColumn.Beside is not supported for focusTabGroup() function");
+      break;
+    case ViewColumn.One:
+      return commands.executeCommand("workbench.action.focusFirstEditorGroup");
+    case ViewColumn.Two:
+      return commands.executeCommand("workbench.action.focusSecondEditorGroup");
+    case ViewColumn.Three:
+      return commands.executeCommand("workbench.action.focusThirdEditorGroup");
+    case ViewColumn.Four:
+      return commands.executeCommand("workbench.action.focusFourthEditorGroup");
+    case ViewColumn.Five:
+      return commands.executeCommand("workbench.action.focusFifthEditorGroup");
+    case ViewColumn.Six:
+      return commands.executeCommand("workbench.action.focusSixthEditorGroup");
+    case ViewColumn.Seven:
+      return commands.executeCommand("workbench.action.focusSeventhEditorGroup");
+    case ViewColumn.Eight:
+      return commands.executeCommand("workbench.action.focusEighthEditorGroup");
+    case ViewColumn.Nine:
+      return commands.executeCommand("workbench.action.focusNinthEditorGroup");
+  }
+
+  fail("Unexpected view column", viewColumn);
+}
+
+/** Includes other windows */
 export async function focusNextGroup() {
   return commands.executeCommand("workbench.action.focusNextGroup");
+}
+
+/** Includes other windows */
+export async function focusPreviousGroup() {
+  return commands.executeCommand("workbench.action.focusPreviousGroup");
+}
+
+/** Within current window only */
+export async function focusLeftGroup() {
+  return commands.executeCommand("workbench.action.focusNextGroup");
+}
+
+/** Within current window only */
+export async function focusRightGroup() {
+  return commands.executeCommand("workbench.action.focusRightGroup");
 }
 
 export function closeActiveTextEditor() {
@@ -117,10 +171,11 @@ export async function openMultiDiffEditor(
         }
       : undefined,
   });
-  assert(
-    window.tabGroups.activeTabGroup.activeTab?.input instanceof TabInputTextMultiDiff,
-    "Expected current tab to be multi-diff editor after running _workbench.openMultiDiffEditor",
-  );
+
+  /**
+   * NOTE: we can't verify window.tabGroups.activeTabGroup.activeTab.input here since activeTabGroup
+   * won't update if auxilary window was focused
+   */
 
   // vscode doesn't reveal specific range reliably so we need to adjust manually
   if (reveal?.range) {

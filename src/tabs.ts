@@ -16,7 +16,7 @@ import {
   type TabInputWebview,
   type ViewColumn,
 } from "vscode";
-import { focusNextGroup } from "./builtin-commands";
+import { focusEditorGroup } from "./builtin-commands";
 
 /** Possible classes for {@link Tab["input"]} instance */
 export type TabInputClass =
@@ -98,14 +98,10 @@ export function findDiffTabGroup(toTheSide = false) {
   return findTabGroup([TabInputTextDiff, TabInputTextMultiDiff], toTheSide);
 }
 
-/** Best-effort try to cycle groups until current group has this view column */
 export async function focusViewColumn(viewColumn: ViewColumn) {
-  const firstGroup = window.tabGroups.activeTabGroup;
-  while (window.tabGroups.activeTabGroup.viewColumn != viewColumn) {
-    await focusNextGroup();
-    if (window.tabGroups.activeTabGroup == firstGroup) {
-      // didn't find
-      return;
-    }
-  }
+  await focusEditorGroup(viewColumn);
+  /**
+   * We can't verify window.tabGroups.activeTabGroup.viewColumn here since it won't be updated if
+   * auxilary window was focused
+   */
 }
