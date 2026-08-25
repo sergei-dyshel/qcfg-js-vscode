@@ -2,8 +2,8 @@
  * @module
  * Programmatically build vscode "when" clauses.
  *
- * Defines constants (e.g. context key names) as well as expression primitives (
- * e.g. and, or, not) with simple serialization.
+ * Defines constants (e.g. context key names) as well as the boolean expression primitives (`and`,
+ * `or`, `not`) with simple serialization.
  *
  * See https://code.visualstudio.com/api/references/when-clause-contexts.
  */

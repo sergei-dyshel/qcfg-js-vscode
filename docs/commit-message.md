@@ -4,6 +4,4 @@ See [docs/commit-message.md](../../../docs/commit-message.md) for shared rules (
 
 ## Scopes for this package
 
-Use the **source filename without extension** as scope:
-
-`tree`, `config`, `when`, `logging`, `commands`, `icon`, `message`, `uri-factory`, `mock-vscode`, `document`, `quickpick`, `tabs`, `progress`, `es-git`
+Use the **source filename without extension** as scope (e.g. `uri-factory` for `src/uri-factory.ts`).
