@@ -10,7 +10,7 @@
 
 import { escapeRegExp } from "@sergei-dyshel/typescript";
 import { assert } from "@sergei-dyshel/typescript/error";
-import { setContext, type ContextValue } from "../builtin-commands";
+import { BuiltinCommand } from "../builtin-commands-ns";
 
 export interface Operand {
   toString: () => string;
@@ -31,9 +31,9 @@ export class Context implements Operand {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains set() value type for callers
-class UserContext<T extends ContextValue> extends Context {
+class UserContext<T extends BuiltinCommand.ContextValue> extends Context {
   async set(value: T) {
-    await setContext(this.key, value);
+    await BuiltinCommand.setContext(this.key, value);
   }
 }
 

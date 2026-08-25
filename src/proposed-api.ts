@@ -3,7 +3,7 @@ import { assert } from "@sergei-dyshel/typescript/error";
 import type { Awaitable } from "@sergei-dyshel/typescript/types";
 import { basename } from "node:path";
 import * as vscode from "vscode";
-import { closeActiveEditor } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 import { documentRange } from "./document";
 import { ExtensionContext } from "./extension-context";
 import { Extensions } from "./extensions";
@@ -28,7 +28,7 @@ export namespace ProposedApi {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     const allowlist = json[KEY] as string[] | undefined;
     if (allowlist && Array.isArray(allowlist) && allowlist.includes(extensionId)) {
-      await closeActiveEditor();
+      await BuiltinCommand.closeActiveEditor();
       return false;
     }
     const newArray = [...(allowlist ?? []), extensionId];
@@ -38,7 +38,7 @@ export namespace ProposedApi {
     const newText = jsoncParser.applyEdits(text, edit);
     await editor.edit((builder) => builder.replace(documentRange(document), newText));
     await document.save();
-    await closeActiveEditor();
+    await BuiltinCommand.closeActiveEditor();
     return true;
   }
 

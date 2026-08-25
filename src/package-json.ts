@@ -3,7 +3,7 @@ import { JsoncEditor } from "@sergei-dyshel/typescript";
 import { execSync } from "node:child_process";
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { commands, workspace } from "vscode";
-import { openFileDiff } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 import { Message } from "./namespaces/message";
 
 const logger = new ModuleLogger();
@@ -92,7 +92,7 @@ export class ExtensionPackageJson {
           language: "json",
           content: this.formattedText,
         });
-        await openFileDiff("package.json", before.uri, after.uri);
+        await BuiltinCommand.openFileDiff("package.json", before.uri, after.uri);
       }
     }
   }

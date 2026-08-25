@@ -14,8 +14,6 @@ import { rangeToIRange } from "./location";
 import { URI } from "./uri";
 import { getActiveTextEditor } from "./window";
 
-// REFACTOR: export this file as BuiltinCommand namespace
-
 export type ContextValue = null | number | string | boolean | string[] | Record<string, any>;
 
 export async function setContext(name: string, value: ContextValue) {

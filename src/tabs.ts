@@ -16,7 +16,7 @@ import {
   type TabInputWebview,
   type ViewColumn,
 } from "vscode";
-import { focusEditorGroup } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 
 /** Possible classes for {@link Tab["input"]} instance */
 export type TabInputClass =
@@ -99,7 +99,7 @@ export function findDiffTabGroup(toTheSide = false) {
 }
 
 export async function focusViewColumn(viewColumn: ViewColumn) {
-  await focusEditorGroup(viewColumn);
+  await BuiltinCommand.focusEditorGroup(viewColumn);
   /**
    * We can't verify window.tabGroups.activeTabGroup.viewColumn here since it won't be updated if
    * auxilary window was focused

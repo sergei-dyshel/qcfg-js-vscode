@@ -14,7 +14,7 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
 import { extensions, type Extension } from "vscode";
-import { reloadWindow, restartExtensionHost } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 import { registerCommand } from "./error-handling";
 import { ExtensionContext } from "./extension-context";
 import { Message } from "./namespaces/message";
@@ -162,8 +162,8 @@ export class ExtensionUpdateChecker implements DisposableLike {
         await Message.select(
           "warn",
           `"${extensionName}" extension was updated to version ${latestVersion.version} (currently on ${this.currentVersion})`,
-          ["Restart extensions", () => restartExtensionHost()],
-          ["Reload window", () => reloadWindow()],
+          ["Restart extensions", () => BuiltinCommand.restartExtensionHost()],
+          ["Reload window", () => BuiltinCommand.reloadWindow()],
 
           ["Ignore", () => {}],
         );

@@ -1,3 +1,4 @@
+export { BuiltinCommand } from "./builtin-commands-ns";
 export * from "./debug";
 export * from "./disposable";
 export * from "./extension-context";

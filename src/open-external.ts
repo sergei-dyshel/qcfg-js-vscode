@@ -6,7 +6,7 @@
 
 import { zod } from "@sergei-dyshel/typescript/zod";
 import { env, Uri, window } from "vscode";
-import { revealFileInOs } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 import { Config } from "./config";
 import { Message } from "./namespaces/message";
 import { RemoteEnv } from "./remote-dev";
@@ -87,7 +87,7 @@ export async function revealPathInOs(path: string, directory = false) {
   if (directory) {
     await env.openExternal(Uri.file(path));
   } else {
-    await revealFileInOs(Uri.file(path));
+    await BuiltinCommand.revealFileInOs(Uri.file(path));
   }
 }
 

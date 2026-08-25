@@ -10,7 +10,7 @@ import {
 import type { AnyFunction } from "@sergei-dyshel/typescript/types";
 import type { TextEditor, TextEditorEdit } from "vscode";
 import * as vscode from "vscode";
-import { openDeveloperTools } from "./builtin-commands";
+import { BuiltinCommand } from "./builtin-commands-ns";
 import { ExtensionContext } from "./extension-context";
 import { showLogChannel } from "./log-channel";
 import { Message } from "./namespaces/message";
@@ -86,7 +86,7 @@ export function handleError(
         if (result === showLog) {
           showLogChannel();
         } else if (result === showConsole) {
-          void openDeveloperTools();
+          void BuiltinCommand.openDeveloperTools();
         }
       });
     }
