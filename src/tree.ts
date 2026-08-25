@@ -283,10 +283,10 @@ export class Tree<T extends TreeNode = TreeNode>
   private data: T[] = [];
   private promise?: Promise<T[]>;
 
-  private decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
+  private readonly decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
 
   /** Remember collapsible stats of each node by its id (see {@link treeItemId)}) */
-  private collapsibleState = new Map<string, TreeItemCollapsibleState>();
+  private readonly collapsibleState = new Map<string, TreeItemCollapsibleState>();
 
   /**
    * Resource URIs of all nodes that ever existed in the tree.
@@ -295,7 +295,7 @@ export class Tree<T extends TreeNode = TreeNode>
    *
    * NOTE: URIs are never removed from this set, only added to.
    */
-  private allUris = new Set<string>();
+  private readonly allUris = new Set<string>();
 
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;

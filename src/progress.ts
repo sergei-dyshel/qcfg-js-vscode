@@ -16,12 +16,12 @@ export class Progress {
   private dismiss?: () => void;
   private percentage = 0;
 
-  private pending = new Map<number, string>();
+  private readonly pending = new Map<number, string>();
   private nrFinished = 0;
 
   public private?: AbortSignal;
 
-  constructor(private title: string) {}
+  constructor(private readonly title: string) {}
 
   async with<T>(label: string, func: () => Promise<T>): Promise<T> {
     const id = Math.random();

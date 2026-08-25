@@ -19,7 +19,7 @@ export class UriFactory<S extends Flat.Schema> {
      * This part is optional and can be used to specify filename to be display in vscode editor that
      * renders a document with given URI.
      */
-    private dataToPath?: (data: Flat.Object<S>) => string,
+    private readonly dataToPath?: (data: Flat.Object<S>) => string,
   ) {}
 
   create(data: Flat.Object<S>): vscode.Uri {

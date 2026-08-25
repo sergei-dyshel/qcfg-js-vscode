@@ -10,7 +10,7 @@ export class Icon {
   readonly themeIcon: vscode.ThemeIcon;
 
   constructor(
-    private id: string,
+    private readonly id: string,
     color?: string,
   ) {
     assertNotNull(/^[a-z-]+$/.exec(id), `Builtin icon ID ${id} must be kebab-case`);

@@ -52,8 +52,8 @@ export async function runInTerminal(
 
 export class HiddenCommand<F extends AnyFunction> {
   constructor(
-    private command: string,
-    private callback: F,
+    private readonly command: string,
+    private readonly callback: F,
   ) {}
 
   register() {

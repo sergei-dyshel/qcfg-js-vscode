@@ -86,13 +86,13 @@ export namespace Extensions {
  * Detect new extension versions install and propse user to restart.
  */
 export class ExtensionUpdateChecker implements DisposableLike {
-  private GRACE_TIME_MS = 1000;
+  private readonly GRACE_TIME_MS = 1000;
   private timeout?: NodeJS.Timeout;
-  private watchers: PathWatcher[] = [];
+  private readonly watchers: PathWatcher[] = [];
   private lastUpdateTime!: Date;
   private currentVersion!: string;
   private checkRunning = false;
-  private extension: Extension<any>;
+  private readonly extension: Extension<any>;
 
   private static checker: ExtensionUpdateChecker;
 

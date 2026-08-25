@@ -186,7 +186,7 @@ async function promptForLevel(handler: LogHandler, name: string) {
  * regex]{@link https://github.com/sergei-dyshel/vscode/blob/072586267e68ece9a47aa43f8c108e0dcbf44622/src/vs/workbench/contrib/output/common/outputChannelModel.ts#L29}
  */
 class LogOutputChannelLogHandler implements LogHandlerType {
-  private formatter: LogFormatter;
+  private readonly formatter: LogFormatter;
 
   constructor(
     readonly channel: LogOutputChannel,

@@ -138,7 +138,7 @@ class Not extends Clause {
 }
 
 export class BooleanContext extends Clause {
-  constructor(private key: string) {
+  constructor(private readonly key: string) {
     super();
   }
 
@@ -152,7 +152,7 @@ export class BooleanContext extends Clause {
 }
 
 export class UserBooleanContext extends BooleanContext {
-  private context: UserContext<boolean>;
+  private readonly context: UserContext<boolean>;
   constructor(key: string) {
     super(key);
     this.context = new UserContext<boolean>(key);
