@@ -105,7 +105,7 @@ export const property = extendsType<Property>();
 /** Declare configuration section ("category" in VScode terms) */
 export const section = extendsType<Section>();
 
-export type ConfigSpec = Record<string, Property | Section>;
+type Spec = Record<string, Property | Section>;
 
 export const SECTION_PREFIX = Symbol("qcfg-js-vscode/config/sectionPrefix");
 
@@ -121,7 +121,7 @@ type SectionObject<S extends Section = Section> = {
  *
  * Allows using dot-notation to type-safely access sections and properties.
  */
-export type ConfigObject<S extends ConfigSpec = ConfigSpec> = {
+export type Obj<S extends Spec = Spec> = {
   [K in keyof S]: S[K] extends Property
     ? PropertyObject<S[K]["schema"]>
     : S[K] extends Section
@@ -142,7 +142,7 @@ function createSectionObject<S extends Section>(prefix: string, sectionName: str
 /**
  * Create configuration object for use inside extension.
  */
-export function createObject<S extends ConfigSpec>(prefix: string, spec: S) {
+export function createObject<S extends Spec>(prefix: string, spec: S) {
   return Object.fromEntries(
     Object.entries(spec).map(([name, propSection]) => [
       name,
@@ -150,7 +150,7 @@ export function createObject<S extends ConfigSpec>(prefix: string, spec: S) {
         ? new PropertyObject([prefix, name].join("."), propSection as Property)
         : createSectionObject(prefix, name, propSection),
     ]),
-  ) as ConfigObject<S>;
+  ) as Obj<S>;
 }
 
 /**
@@ -158,7 +158,7 @@ export function createObject<S extends ConfigSpec>(prefix: string, spec: S) {
  */
 export function generateManifest(
   prefix: string,
-  spec: ConfigSpec,
+  spec: Spec,
   extDisplayName?: string,
 ): ExtensionPackageJson.Configuration[] {
   const mainProperties: Record<string, Property> = {};
