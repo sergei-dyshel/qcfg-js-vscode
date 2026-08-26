@@ -416,6 +416,11 @@ export class Tree<T extends TreeNode = TreeNode>
     this.onChangeEmitter.fire(node);
   }
 
+  /**
+   * Refresh a node from anywhere without holding its `Tree` — the tree is looked up from the node's
+   * metadata. Safe to call before the node has ever been rendered: it silently does nothing.
+   * Contrast {@link Tree.updateDecorations}, which asserts in that case.
+   */
   static dataChanged(node: TreeNode) {
     const metadata = this.getExistingMetadataSafe(node);
     // not metadata means tree did not try to access the node yet, it's safe to skip
@@ -423,6 +428,12 @@ export class Tree<T extends TreeNode = TreeNode>
     metadata.tree.dataChanged(node);
   }
 
+  /**
+   * Refresh a node's decorations from anywhere without holding its `Tree` — the tree is looked up
+   * from the node's metadata. Asserts if the node has never been rendered (no metadata yet); call
+   * only on a node the tree has already shown. Contrast {@link Tree.dataChanged}, which is a no-op
+   * in that case.
+   */
   static updateDecorations(node: TreeNode, propogateToParent = false) {
     this.getTree(node).updateDecorations(node, propogateToParent);
   }
