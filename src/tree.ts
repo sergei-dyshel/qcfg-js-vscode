@@ -79,8 +79,8 @@ export interface TreeNode {
    * When parent node provides {@link TreeItem.resourceUri}, construct this node's resourceUri by
    * appending these segments to path.
    *
-   * NOTE: when defined, {@link TreeItem.resourceUri} returned {@link TreeNode.getTreeItem} for this
-   * node should be undefined
+   * NOTE: when the node's own {@link TreeItem.resourceUri} is set, the segments are appended to it;
+   * otherwise they are appended to the parent node's resourceUri (which must then be defined).
    */
   // REFACTOR: make this a property
   getUriPathSegments?(): Arrayable<string>;
