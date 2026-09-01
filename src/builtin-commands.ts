@@ -20,6 +20,11 @@ export async function setContext(name: string, value: ContextValue) {
   await commands.executeCommand("setContext", name, value);
 }
 
+/** Focus current window */
+export function focusWindow() {
+  return commands.executeCommand("workbench.action.focusWindow");
+}
+
 /** Various directions for editor/tab-group navigation/movement */
 export enum ViewDirection {
   Last = "Last",
