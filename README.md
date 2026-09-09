@@ -1,4 +1,4 @@
-Library for writing VS code extensions.
+# Library for writing VS code extensions
 
 The package doesn't constitute vscode extension by itself but instead provides common tools and infra for building such extensions.
 
