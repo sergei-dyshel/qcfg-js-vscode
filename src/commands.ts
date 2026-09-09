@@ -71,6 +71,9 @@ export const Menu = {
    * View title menu
    *
    * Use {@link Group.NAVIGATION} for buttons with icon.
+   *
+   * Commands contributed to view/title menus will receive two arguments: the first is the focused
+   * tree node and the second is all the selected items in the tree.
    */
   VIEW_TITLE: "view/title",
 

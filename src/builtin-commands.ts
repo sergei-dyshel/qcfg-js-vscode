@@ -287,6 +287,29 @@ export async function openSettings(options?: string | IOpenSettingsActionOptions
   return commands.executeCommand("workbench.action.openSettings", options);
 }
 
+/**
+ * Open a walkthrough on the Getting Started page.
+ *
+ * When `walkthroughID` is omitted the Welcome page opens. A string selects a walkthrough category;
+ * an object additionally reveals a specific step. For an extension-contributed walkthrough the
+ * category id is `<publisher>.<extensionName>#<walkthroughId>` and the step id is
+ * `<category>#<stepId>`.
+ *
+ * See `workbench.action.openWalkthrough` in
+ * https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted.contribution.ts
+ */
+export async function openWalkthrough(
+  walkthroughID?: string | { category: string; step: string },
+  optionsOrToSide?: { toSide?: boolean; inactive?: boolean } | boolean,
+) {
+  await commands.executeCommand(
+    "workbench.action.openWalkthrough",
+    walkthroughID,
+    // vscode chokes on `undefined`
+    optionsOrToSide ?? {},
+  );
+}
+
 export async function openDeveloperTools() {
   return commands.executeCommand("workbench.action.webview.openDeveloperTools");
 }
