@@ -5,7 +5,7 @@
  *   an {@link Execution} handle that tracks the task's exit code and lifetime.
  */
 
-import { randomAlphaNumChars } from "@sergei-dyshel/node";
+import { randomAlphaNumChars, type AbortSignalContext } from "@sergei-dyshel/node";
 import {
   joinCommand,
   logRun,
@@ -70,8 +70,8 @@ export interface Parameters {
   /**
    * When raised, the task's underlying execution is terminated.
    *
-   * If `undefined`, the ambient `AsyncContext` signal (if any) is used. Pass `null` to opt out of
-   * any signal handling entirely.
+   * If `undefined`, the ambient {@link AbortSignalContext} signal (if any) is used. Pass `null` to
+   * opt out of any signal handling entirely.
    */
   abortSignal?: AbortSignal | null;
 }

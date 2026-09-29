@@ -1,4 +1,4 @@
-import { AsyncContext } from "@sergei-dyshel/node";
+import { abortSignalContext } from "@sergei-dyshel/node";
 import { ModuleLogger } from "@sergei-dyshel/node/logging";
 import { assert, assertNotNull } from "@sergei-dyshel/typescript/error";
 import { cancellationTokenToAbortSignal } from "@sergei-dyshel/vscode";
@@ -48,7 +48,7 @@ export class Progress {
     // assuming vscode.window.wihtProgress will call callback synchronously
     assertNotNull(this.private);
     try {
-      return await AsyncContext.run(AsyncContext.addSignal(this.private), func);
+      return await abortSignalContext.runWithAdded(this.private, func);
     } finally {
       this.nrFinished += 1;
       assert(this.pending.delete(id));
