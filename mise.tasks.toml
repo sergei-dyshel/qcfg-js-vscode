@@ -41,9 +41,19 @@ description = "Install previously built extension with given version"
 usage = "arg <ver>"
 run = '''${QCFG_JS_VSCODE_INSTALL_EXTENSION:-code --force --install-extension} $(jq -r "(.name) + \"-${usage_ver}\"" package.json).vsix'''
 
+[vscode-install-local]
+description = "Install (locally) previously built extension with given version"
+usage = "arg <ver>"
+run = '''code --force --install-extension $(jq -r "(.name) + \"-${usage_ver}\"" package.json).vsix'''
+
+
 [vscode-install-latest]
 description = "Install latest built version of extension"
 run = "mise run vscode-install $(mise run semver-latest)"
+
+[vscode-install-latest-local]
+description = "Install latest built version of extension locally"
+run = "mise run vscode-install-local $(mise run semver-latest)"
 
 [vscode-package-and-install-next]
 description = 'Build next version and install it'
@@ -60,10 +70,10 @@ run = { task = "vscode-package 0.0.0-dev" }
 [vscode-install-dev]
 hide = true
 description = 'Install development version of the extension'
-run = { task = "vscode-install 0.0.0-dev" }
+run = { task = "vscode-install-local 0.0.0-dev" }
 
 [vscode-package-and-install-dev]
-description = 'Build and install development version'
+description = 'Build and install development version locally'
 run = [
   { task = "vscode-package-dev" },
   { task = "vscode-install-dev" },
