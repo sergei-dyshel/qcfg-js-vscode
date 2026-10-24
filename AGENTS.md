@@ -60,4 +60,4 @@ The generator rewrites only those keys — `commands`, `menus`, `keybindings`, `
 
 - This is a **library**, not an extension — it has no `activate()` entrypoint.
 - Changes here affect all downstream VSCode extensions. After modifications, run the `release-all` task from the monorepo root.
-- Expose new modules using one of the three styles in `How to expose a module` in [packages/qcfg-js-typescript/AGENTS.md](../qcfg-js-typescript/AGENTS.md) — most modules here use a `package.json` subpath, but a module fronted by a `*-ns.ts` wrapper is re-exported from `src/index.ts` instead and must **not** also get a subpath.
+- Expose new modules using one of the three styles in `How to expose a module` in [packages/qcfg-js-typescript/AGENTS.md](../qcfg-js-typescript/AGENTS.md). Follow its distinction between package API exports and package-local namespace wrappers.
