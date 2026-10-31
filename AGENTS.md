@@ -54,7 +54,7 @@ This package uses VSCode proposed APIs — see `enabledApiProposals` in `package
 
 In extensions built on this framework (e.g. `vscode-qcfg`), large parts of `package.json` are **generated**: `contributes.configuration` from the extension's config spec, and `contributes.commands` / `contributes.menus` from the `Commands` decorators. Never hand-edit those sections — changes get overwritten. After changing the config spec or command decorators, run the package's `update-package-json` mise task (also runs as part of `release`) to regenerate the manifest, and commit the resulting `package.json` diff together with the source change.
 
-The generator rewrites only those keys — `commands`, `menus`, `keybindings`, `views`, `configuration`, `icons` (and top-level `activationEvents`) — each via a targeted per-key edit, never rewriting the whole `contributes` block. **Any other `contributes` key (e.g. `walkthroughs`) is hand-written and survives `update-package-json` untouched** — add it directly to `package.json` and regeneration will not clobber it.
+The generator can rewrite only those keys, `commands`, `menus`, `keybindings`, `views`, `configuration` and `icons` (and top-level `activationEvents`), each with a targeted per-key edit that never rewrites the whole `contributes` block, and it rewrites a key only when the extension's `update-package-json` script passes it. A key the script does not pass is hand-written, such as `views` and `activationEvents` in `vscode-qcfg`. **Any other `contributes` key (e.g. `walkthroughs`) is hand-written and survives `update-package-json` untouched** — add it directly to `package.json` and regeneration will not clobber it.
 
 ## Important notes
 
