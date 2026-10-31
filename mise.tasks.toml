@@ -24,7 +24,7 @@ run = '''
 [vscode-package]
 description = "Package extension to vsix file with given version"
 usage = "arg <ver>"
-run = "vsce package --no-rewrite-relative-links --no-dependencies --no-git-tag-version --no-update-package-json ${usage_ver}"
+run = "vsce package --no-rewrite-relative-links --no-dependencies --no-git-tag-version --allow-star-activation --no-update-package-json ${usage_ver}"
 
 [vscode-package-next]
 description = "Package extension with next version"
