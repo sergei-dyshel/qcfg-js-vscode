@@ -1,6 +1,5 @@
-import { arrayRemove } from "@sergei-dyshel/typescript/array";
+import { arrayRemove, sortByKey } from "@sergei-dyshel/typescript/array";
 import { assert } from "@sergei-dyshel/typescript/error";
-import lodash from "lodash";
 import { Message } from "./namespaces/message";
 import { PersistentScope, PersistentState, type PersistentStorage } from "./persistent-state";
 import type { BaseQuickPickItem, QuickPickValue } from "./quick-pick";
@@ -56,7 +55,7 @@ export class PersistentQuickPickWrapper<T, Q extends BaseQuickPickItem> extends 
       if (index === -1) index = origIndex + labels.length;
       return { item, index };
     });
-    this.items = lodash.sortBy(mruItems, (x) => x.index).map((item) => item.item);
+    this.items = sortByKey(mruItems, (x) => x.index).map((item) => item.item);
 
     const selected = await super.select();
     if (selected) {
