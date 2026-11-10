@@ -239,7 +239,7 @@ function generatePropertyManifest(
       "$schema",
     ),
     order,
-    ...omit(property, "schema"),
+    ...omit(property, "schema", "multilineText"),
     ...(property.multilineText ? { editPresentation: "multilineText" } : {}),
   };
 }
