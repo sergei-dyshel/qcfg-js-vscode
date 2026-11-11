@@ -8,7 +8,7 @@ import {
   assertNotNull,
   LoggableError,
 } from "@sergei-dyshel/typescript/error";
-import { objectGetOrSetProperty } from "@sergei-dyshel/typescript/object";
+import { objectGetOrSetProperty, omitUndefinedValues } from "@sergei-dyshel/typescript/object";
 import type { Arrayable, Awaitable, WithRequired } from "@sergei-dyshel/typescript/types";
 import {
   type CancellationToken,
@@ -570,6 +570,32 @@ export class Tree<T extends TreeNode = TreeNode>
     return this.collapsibleState.get(id);
   }
 
+  /**
+   * Log a trace line for a {@link TreeDataProvider} method called on the node.
+   */
+  private traceCall(
+    node: T,
+    method: keyof TreeDataProvider<T>,
+    treeItem: TreeItem | undefined,
+    cached?: boolean,
+  ) {
+    const cachedStr = cached === undefined ? "" : ` cached=${String(cached)}`;
+    const msg = `${node.constructor.name}.${method}${cachedStr}`;
+    if (!treeItem) {
+      this.logger.trace(msg);
+      return;
+    }
+    const label = typeof treeItem.label === "string" ? treeItem.label : treeItem.label?.label;
+    this.logger.trace(
+      msg,
+      omitUndefinedValues({
+        label,
+        id: treeItem.id,
+        resourceUri: treeItem.resourceUri?.toString(),
+      }),
+    );
+  }
+
   /*
    * TreeDataProvider impl
    */
@@ -579,8 +605,12 @@ export class Tree<T extends TreeNode = TreeNode>
     return reportErrorsAndRethrow(
       async () => {
         const metadata = this.getMetadata(node);
-        if (metadata.treeItem) return Promise.resolve(metadata.treeItem);
+        if (metadata.treeItem) {
+          this.traceCall(node, "getTreeItem", metadata.treeItem, true /* cached */);
+          return Promise.resolve(metadata.treeItem);
+        }
         const treeItem = await node.getTreeItem();
+        this.traceCall(node, "getTreeItem", treeItem, false /* cached */);
         // this will overwrite checkboxState if it was provided by getTreeItem
         if (node.getChecked)
           treeItem.checkboxState = (await node.getChecked())
@@ -683,6 +713,12 @@ export class Tree<T extends TreeNode = TreeNode>
   async getChildren(node?: T): Promise<T[] | undefined> {
     if (node) {
       const metadata = this.getMetadata(node);
+      this.traceCall(
+        node,
+        "getChildren",
+        metadata.treeItem,
+        metadata.children !== undefined /* cached */,
+      );
       if (metadata.children) return Promise.resolve(metadata.children);
     }
 
@@ -692,6 +728,7 @@ export class Tree<T extends TreeNode = TreeNode>
           if (this.promise) {
             this.data = await this.promise;
           }
+          this.logger.trace("<root>.getChildren");
           return this.data;
         }
         const metadata = this.getMetadata(node);
@@ -723,7 +760,9 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   getParent(node: T): T | undefined {
-    return this.getMetadata(node).parent;
+    const metadata = this.getMetadata(node);
+    this.traceCall(node, "getParent", metadata.treeItem);
+    return metadata.parent;
   }
 
   async resolveTreeItem(treeItem: TreeItem, node: T, _: CancellationToken) {
