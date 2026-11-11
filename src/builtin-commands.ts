@@ -3,6 +3,7 @@
 import { assert, assertNotNull, fail } from "@sergei-dyshel/typescript/error";
 import {
   commands,
+  TextEditorRevealType,
   Uri,
   ViewColumn,
   type FormattingOptions,
@@ -10,7 +11,7 @@ import {
   type TextDocumentShowOptions,
   type TextEdit,
 } from "vscode";
-import { rangeToIRange } from "./location";
+import { rangeAsSelection, rangeToIRange } from "./location";
 import { URI } from "./uri";
 import { getActiveTextEditor } from "./window";
 
@@ -123,6 +124,7 @@ export interface MultiDiffEditorRevealOptions {
    */
   modifiedUri: Uri;
 
+  /** Range to reveal and select. */
   range?: Range;
 }
 
@@ -187,7 +189,13 @@ export async function openMultiDiffEditor(
       URI.equals(editor.document.uri, reveal.modifiedUri),
       "Expected active editor to be modified resource of multi-diff editor",
     );
-    editor.revealRange(reveal.range);
+    /**
+     * Vscode only scrolls to the range and does not select it. Accidental press of e.g. arrow keys
+     * will scroll back to previous location
+     */
+    editor.selection = rangeAsSelection(reveal.range);
+    /** If range is not visible, put it in the center. */
+    editor.revealRange(reveal.range, TextEditorRevealType.InCenterIfOutsideViewport);
   }
 }
 
