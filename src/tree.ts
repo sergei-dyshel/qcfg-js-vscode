@@ -44,7 +44,7 @@ const IDLE_TIMEOUT_MS = 500;
 /**
  * Interface that every tree item must implement
  *
- * For better type safety can be parametrized by node type (but not required).
+ * For better type safety {@link Tree} can be parametrized by node type (but not required).
  */
 export interface TreeNode {
   /** Same as {@link TreeDataProvider.getChildren} */
@@ -87,7 +87,7 @@ export interface TreeNode {
   // REFACTOR: make this a property
   getUriPathSegments?(): Arrayable<string>;
   /**
-   * Provide tooltip/command later when ${@link Tree.getTreeItem} returned tree item without them.
+   * Provide tooltip/command later when {@link Tree.getTreeItem} returned tree item without them.
    *
    * See {@link TreeDataProvider.resolveTreeItem} for further explanation.
    */
@@ -96,14 +96,25 @@ export interface TreeNode {
     command?: Command;
   }>;
 
+  /** Called when node is expanded. */
   onExpanded?(): void;
+
+  /** Called when node is collapsed. */
   onCollapsed?(): void;
 }
 
+/** Results of the callbacks of a {@link StaticTreeNode}. */
 interface StaticTreeNodeParams {
+  /** Result of {@link TreeNode.getTreeItem}. */
   treeItem: TreeItem;
+
+  /** Result of {@link TreeNode.getChildren}, for a node that has children. */
   children?: TreeNode[];
+
+  /** Result of {@link TreeNode.getUriPathSegments}. */
   pathSegments?: Arrayable<string>;
+
+  /** Result of {@link TreeNode.getDecorations}. */
   decorations?: Tree.Decorations;
 }
 
@@ -111,11 +122,16 @@ interface StaticTreeNodeParams {
  * Convenience class to quickly define TreeNode that never changes by providing all callback's
  * results as parameters.
  *
- * NODE: for node with checkboxes use {@link StaticCheckBoxTreeNode}
+ * NOTE: for node with checkboxes use {@link StaticCheckBoxTreeNode}
  */
 export class StaticTreeNode implements TreeNode {
+  /** Tree item that {@link StaticTreeNode.getTreeItem} returns. */
   readonly treeItem: TreeItem;
+
+  /** Children that {@link StaticTreeNode.getChildren} returns, for a node that has children. */
   readonly children?: TreeNode[];
+
+  /** Path segments that {@link StaticTreeNode.getUriPathSegments} returns. */
   readonly pathSegments?: Arrayable<string>;
 
   getChecked?: TreeNode["getChecked"];
@@ -176,6 +192,9 @@ export class StaticCheckBoxTreeNode extends StaticTreeNode {
 }
 
 // REFACTOR: move to Tree
+/**
+ * Create a tree item from its fields, which include a label or a resource URI.
+ */
 export function newTreeItem(
   params: (WithRequired<TreeItem, "label"> | WithRequired<TreeItem, "resourceUri">) & {
     /** Shortcut for setting {@link TreeItem.collapsibleState} */
@@ -204,6 +223,7 @@ export function newTreeItem(
  * Group of checkbox tree nodes where only one of them can be checked at the same time.
  */
 export class RadioBoxGroup<T extends TreeNode> {
+  /** Nodes of the group. */
   readonly nodes: T[] = [];
 
   private checked_: T;
@@ -218,6 +238,7 @@ export class RadioBoxGroup<T extends TreeNode> {
     for (const node of nodes) this.add(node);
   }
 
+  /** Checked node of the group, set without calling {@link RadioBoxGroup.onChecked}. */
   get checked() {
     return this.checked_;
   }
@@ -234,13 +255,16 @@ export class RadioBoxGroup<T extends TreeNode> {
   }
 
   /**
-   * Called when currently checked item changes.
+   * Called when currently checked item changes (but not on programmatic changes).
    *
    * To be overriden in subclasses.
    */
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   onChecked(_node: T) {}
 
+  /**
+   * Add the node to the group, which takes over the node's checkbox callbacks.
+   */
   private add(node: T) {
     this.nodes.push(node);
     assert(node.onChecked === undefined, "Should not define onChecked callback on RadioBoxNode");
@@ -265,10 +289,10 @@ export class RadioBoxGroup<T extends TreeNode> {
 
 /**
  * Integration of {@link TreeNode} with VScode's APIs ({@link TreeDataProvider} and
- * ${@link TreeDragAndDropController}).
+ * {@link TreeDragAndDropController}).
  *
  * @template T Optional type which can be union of all node types used in the tree. NOTE: since
- *   TreeNode is not templated, there is no type-checking for that.}
+ *   TreeNode is not templated, there is no type-checking for that.
  */
 export class Tree<T extends TreeNode = TreeNode>
   extends DisposableContainer
@@ -279,6 +303,8 @@ export class Tree<T extends TreeNode = TreeNode>
 
   /** Initialized with {@link Tree.createView } */
   treeView!: TreeView<T>;
+
+  /** ID of the view, given to {@link Tree.createView}. */
   viewId!: string;
 
   /**
@@ -288,12 +314,17 @@ export class Tree<T extends TreeNode = TreeNode>
    */
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
   private readonly onChangeEmitter = new EventEmitter<Arrayable<T> | void>();
+
+  /** Root nodes of the tree. */
   private data: T[] = [];
+
+  /** Promise of the root nodes given to {@link Tree.setData}, until it resolves. */
   private promise?: Promise<T[]>;
 
+  /** Emitter of the change event of the tree's decoration providers. */
   private readonly decorationChangeEmitter = new EventEmitter<Uri | Uri[] | undefined>();
 
-  /** Remember collapsible stats of each node by its id (see {@link treeItemId)}) */
+  /** Remember collapsible states of each node by its id (see {@link treeItemId}) */
   private readonly collapsibleState = new Map<string, TreeItemCollapsibleState>();
 
   /**
@@ -432,20 +463,31 @@ export class Tree<T extends TreeNode = TreeNode>
     }
   }
 
+  /**
+   * Get the root nodes, waiting for the ones given to {@link Tree.setData} as a promise.
+   */
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;
     return this.data;
   }
 
+  /**
+   * Get the root nodes, or none while the ones given as a promise are pending.
+   */
   private getDataSync(): T[] {
     if (this.promise) return [];
     return this.data;
   }
 
+  /**
+   * Create the view of the tree and register its decoration providers.
+   */
   createView(
     viewId: string,
     options?: Pick<TreeViewOptions<void>, "manageCheckboxStateManually" | "showCollapseAll"> & {
+      /** Whether the user can drag nodes and drop them onto other nodes of the tree. */
       allowDragAndDrop?: boolean;
+
       /**
        * List of decoration names that are returned by nodes' {@link TreeNode.getDecorations} method.
        *
@@ -550,7 +592,10 @@ export class Tree<T extends TreeNode = TreeNode>
     return this;
   }
 
+  /** Replace the root nodes of the tree. */
   setData(data: T[]): void;
+
+  /** Replace the root nodes of the tree with the ones the promise resolves to. */
   setData(data: Promise<T[]>): Promise<void>;
   async setData(data: Awaitable<T[]>) {
     this.dataChanged();
@@ -566,6 +611,9 @@ export class Tree<T extends TreeNode = TreeNode>
     }
   }
 
+  /**
+   * Expand every root node by the given number of levels, or by one.
+   */
   async expandAll(levels?: number) {
     await mapAsync(this.data, async (node) =>
       this.treeView.reveal(node, { expand: levels ?? true }),
@@ -606,6 +654,9 @@ export class Tree<T extends TreeNode = TreeNode>
     this.getTree(node).updateDecorations(node, propogateToParent);
   }
 
+  /**
+   * Refresh the decorations of the node, and of its ancestors too if asked to.
+   */
   updateDecorations(node: T, propogateToParent = false) {
     const metadata = this.getMetadata(node);
     metadata.decorations = undefined;
@@ -616,6 +667,9 @@ export class Tree<T extends TreeNode = TreeNode>
       this.updateDecorations(metadata.parent, propogateToParent);
   }
 
+  /**
+   * Record the collapsible state of the node after an expand or collapse, and call its handler.
+   */
   private updateCollapsibleState(node: T, state: TreeItemCollapsibleState) {
     const treeItem = this.getMetadata(node).treeItem;
     assertNotNull(treeItem, "No metadata.treeItem for expanded/collapsed node", node);
@@ -658,6 +712,9 @@ export class Tree<T extends TreeNode = TreeNode>
     );
   }
 
+  /**
+   * Find the first node that meets the condition, in the whole tree or in the given node's subtree.
+   */
   findFirstNode(condition: (_: T) => boolean, root?: T) {
     for (const node of this.iterateNodes(root)) if (condition(node)) return node;
     return undefined;
@@ -700,17 +757,22 @@ export class Tree<T extends TreeNode = TreeNode>
     return generation !== undefined && generation >= this.newestChangeGeneration(node);
   }
 
+  /** Get the metadata of the node, creating it on first access. */
   private getMetadata(node: T) {
     // the idiomatic way here is to use WeakMap
     // but embedding metadata in the node makes debugging easier
     return objectGetOrSetProperty(node, "__tree", () => new TreeNodeMetadata<T>(this));
   }
 
+  /** Get the metadata of the node, if a tree has created it. */
   private static getExistingMetadataSafe<T extends TreeNode>(node: T) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     return (node as any).__tree as TreeNodeMetadata<T> | undefined;
   }
 
+  /**
+   * Get the metadata of the node, asserting that a tree has created it.
+   */
   private static getExistingMetadata<T extends TreeNode>(node: T) {
     const metadata = this.getExistingMetadataSafe(node);
     assertNotNull(metadata, "Node does not have metadata yet", node);
@@ -718,26 +780,36 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   /**
+   * Get the metadata of the node, if a tree has created it.
+   *
    * Should be used for debugging only.
    */
   static getViewItemMetadata(node: any) {
     return this.getExistingMetadataSafe(node);
   }
 
+  /** Call the selection handler of every selected node. */
   private onDidChangeSelection(event: TreeViewSelectionChangeEvent<T>) {
     for (const selected of event.selection) if (selected.onSelected) selected.onSelected();
   }
 
+  /**
+   * Call the checkbox handler of every node whose checkbox the user changed.
+   */
   private onDidChangeCheckboxState(event: TreeCheckboxChangeEvent<T>) {
     for (const [node, state] of event.items) {
       node.onChecked?.(state === TreeItemCheckboxState.Checked);
     }
   }
 
+  /** Get the resource URI of the last tree item fetched for the node. */
   getResourceUri(node: T) {
     return this.getMetadata(node).treeItem?.resourceUri;
   }
 
+  /**
+   * Find the node of the tree whose resource URI equals the URI.
+   */
   private findNodeByUri(uri: Uri) {
     return this.findFirstNode((node) => {
       const resourceUri = this.getMetadata(node).treeItem?.resourceUri;
@@ -1013,6 +1085,7 @@ export class Tree<T extends TreeNode = TreeNode>
 
   /** TreeDragAndDropController impl */
 
+  /** MIME type of the drag and drop data of the tree's nodes. */
   private get mimeType() {
     return `application/vnd.code.tree.<${this.viewId.toLowerCase()}>`;
   }
@@ -1086,23 +1159,31 @@ export namespace Tree {
   export type Decorations<T extends string = string> = Record<T, FileDecoration | undefined>;
 }
 
+/**
+ * Data that a {@link Tree} keeps for one of its nodes, mostly the results of the node's callbacks.
+ */
 export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   constructor(readonly tree: Tree<T>) {}
 
   /** Generation of the newest data change of the node, see {@link Tree.dataChanged}. */
   changeGeneration = 0;
 
+  /** Tree item last fetched for the node. */
   treeItem?: TreeItem;
 
   /** Generation at which the cached {@link TreeNodeMetadata.treeItem} was fetched. */
   treeItemGeneration?: number;
 
+  /** Children last fetched for the node. */
   children?: T[];
 
   /** Generation at which the cached {@link TreeNodeMetadata.children} were fetched. */
   childrenGeneration?: number;
 
+  /** Parent of the node, recorded when the parent's children are fetched. */
   parent?: T;
+
+  /** Decorations last computed for the node. */
   decorations?: Record<string, FileDecoration | undefined> | undefined;
 
   /** Generation at which the cached {@link TreeNodeMetadata.decorations} were computed. */
@@ -1132,10 +1213,12 @@ function treeItemForLog(treeItem: TreeItem) {
   });
 }
 
+/** Get the name of the collapsible state, for log messages. */
 function collapsibleStateStr(state: TreeItemCollapsibleState) {
   return enumUtil(TreeItemCollapsibleState).getKeyOrThrow(state);
 }
 
+/** Check whether the collapsible state marks a leaf, counting an unset state as one. */
 function isLeaf(state?: TreeItemCollapsibleState) {
   return state === TreeItemCollapsibleState.None || state === undefined;
 }
