@@ -59,7 +59,7 @@ export interface TreeNode {
   onSelected?(): void;
 
   /**
-   * Provide checkbox state when note (TreeItem) is created/updated.
+   * Provide the checkbox state each time the tree item is created or updated.
    *
    * The result replaces the {@link TreeItem.checkboxState} that {@link TreeNode.getTreeItem} returns.
    */
@@ -795,20 +795,20 @@ export class Tree<T extends TreeNode = TreeNode>
             : TreeItemCheckboxState.Unchecked;
         // if available, copy static property viewItemId from node class so that
         // commands defined with decorator would work (the "when" clause)
-        if (!treeItem.contextValue) {
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
-          const metadata = Commands.getMetadata(
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-            (node as any)?.constructor,
-          ) as Commands.ViewItemMetadata | undefined;
-          if (metadata?.viewItemId) {
-            assert(
-              treeItem.contextValue === undefined,
-              "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
-              treeItem,
-            );
-            treeItem.contextValue = metadata.viewItemId;
-          }
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
+        const viewItemMetadata = Commands.getMetadata(
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+          (node as any)?.constructor,
+        ) as Commands.ViewItemMetadata | undefined;
+        const viewItemId = viewItemMetadata?.viewItemId;
+        if (viewItemId) {
+          // the same value is allowed, e.g. set by a base class for its subclasses without a decorator
+          assert(
+            treeItem.contextValue === undefined || treeItem.contextValue === viewItemId,
+            "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
+            treeItem,
+          );
+          treeItem.contextValue = viewItemId;
         }
 
         const parentTreeItem = metadata.parent
