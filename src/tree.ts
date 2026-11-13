@@ -10,6 +10,7 @@ import {
 } from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty, omitUndefinedValues } from "@sergei-dyshel/typescript/object";
 import type { Arrayable, Awaitable, WithRequired } from "@sergei-dyshel/typescript/types";
+import { setTimeout } from "node:timers";
 import {
   type CancellationToken,
   type Command,
@@ -37,6 +38,9 @@ import { URI } from "./uri";
 
 const logger = new ModuleLogger({ parent: libraryLogger });
 
+/** Time without {@link TreeDataProvider} calls or fired changes after which a tree is idle. */
+const IDLE_TIMEOUT_MS = 500;
+
 /**
  * Interface that every tree item must implement
  *
@@ -48,8 +52,7 @@ export interface TreeNode {
   /**
    * Same as {@link TreeDataProvider.getTreeItem}
    *
-   * If {@link TreeItem.checkboxState} is not provided, {@link TreeNode.getChecked} will be called
-   * too.
+   * When {@link TreeNode.getChecked} is defined, its result replaces {@link TreeItem.checkboxState}.
    */
   getTreeItem(): Awaitable<TreeItem>;
   /** Called when node is selected */
@@ -58,8 +61,7 @@ export interface TreeNode {
   /**
    * Provide checkbox state when note (TreeItem) is created/updated.
    *
-   * NOTE: Only called if {@link TreeItem.checkboxState} is not defined by
-   * {@link TreeNode.getTreeItem getTreeItem}.
+   * The result replaces the {@link TreeItem.checkboxState} that {@link TreeNode.getTreeItem} returns.
    */
   getChecked?(): Awaitable<boolean>;
   /** Called when user changes checkbox state (but not on programmatic changes). */
@@ -272,14 +274,20 @@ export class Tree<T extends TreeNode = TreeNode>
   extends DisposableContainer
   implements TreeDataProvider<T>, TreeDragAndDropController<T>
 {
+  /** Logger of this view, whose records carry the view ID. */
   logger!: Logger;
 
   /** Initialized with {@link Tree.createView } */
   treeView!: TreeView<T>;
   viewId!: string;
 
+  /**
+   * Emitter of {@link Tree.onDidChangeTreeData}.
+   *
+   * NOTE: fire it only through {@link Tree.queueDataChange}.
+   */
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type
-  private readonly onChangeEmitter = new EventEmitter<T | T[] | undefined | void>();
+  private readonly onChangeEmitter = new EventEmitter<Arrayable<T> | void>();
   private data: T[] = [];
   private promise?: Promise<T[]>;
 
@@ -296,6 +304,127 @@ export class Tree<T extends TreeNode = TreeNode>
    * NOTE: URIs are never removed from this set, only added to.
    */
   private readonly allUris = new Set<string>();
+
+  /** Whether VSCode has started fetching the root nodes, which it does once it creates the tree. */
+  private rootFetched = false;
+
+  /**
+   * Number of calls of {@link Tree.getChildren} and {@link Tree.getTreeItem} not finished yet.
+   *
+   * It works as a reference count that keeps the tree busy. Every call restarts the idle timer when
+   * it starts and when it finishes, and the timer does not make the tree idle while the count is
+   * above zero, so the tree becomes idle only after the last pending call finishes. The timer alone
+   * does not cover a call that takes longer than {@link IDLE_TIMEOUT_MS}, such as a
+   * {@link Tree.getChildren} call waiting for a network request. The extension host fetches the
+   * children of one batch of nodes one after another, so no other call starts or finishes
+   * meanwhile, and the timer would make the tree idle in the middle of a fetch.
+   */
+  private numPendingCalls = 0;
+
+  /** Whether the tree is idle: the idle timer has expired and no call is pending. */
+  private isIdle = true;
+
+  /** Data changes waiting for the tree to become idle, where `undefined` stands for the whole tree. */
+  private readonly pendingDataChanges = new Set<T | undefined>();
+
+  /** Timer that makes the tree idle once it expires with no provider call pending. */
+  private idleTimer?: NodeJS.Timeout;
+
+  /**
+   * Fire {@link Tree.onDidChangeTreeData} for the nodes, or the whole tree, when the tree is idle.
+   *
+   * Data changes queued while the tree is busy are fired as one event once it becomes idle (see
+   * {@link Tree.isIdle}). Data changes queued while it is idle are fired as one event in a
+   * microtask.
+   *
+   * A data change while VSCode is fetching the tree leaves some expanded nodes empty. VSCode serves
+   * the refresh from the children it has just cached, and its batching of children requests then
+   * resolves some nodes against the wrong batch.
+   *
+   * A data change before VSCode first fetches the root nodes is dropped: VSCode has no tree yet,
+   * and it reads the current data when it creates one.
+   *
+   * DEP: reconsider the wait once https://github.com/microsoft/vscode/issues/347994 is fixed.
+   */
+  private queueDataChange(node: Arrayable<T>) {
+    if (!this.rootFetched) {
+      this.traceDataChange("Dropping data change before root nodes are fetched", node);
+      return;
+    }
+    if (node === undefined) {
+      // a refresh of the whole tree also refreshes every node in it
+      this.pendingDataChanges.clear();
+      this.pendingDataChanges.add(undefined);
+    } else if (!this.pendingDataChanges.has(undefined)) {
+      for (const changed of normalizeArray(node)) this.pendingDataChanges.add(changed);
+    }
+    if (this.isIdle) {
+      /**
+       * Fire once the running code has made all its data changes, so that one event carries them
+       * all. Firing at once makes the tree busy, and the next data change of the same code would
+       * wait for the refresh to finish. It also lets the callers finish updating the data after
+       * queueing, e.g. `setData` assigns the new nodes.
+       */
+      queueMicrotask(() => {
+        // a call that started meanwhile restarted the idle timer, which fires the changes instead
+        if (this.isIdle) this.firePendingDataChanges();
+      });
+    } else {
+      this.traceDataChange(
+        `Delaying data change until idle (pendingCalls=${this.numPendingCalls})`,
+        node,
+      );
+    }
+  }
+
+  /**
+   * Fire {@link Tree.onDidChangeTreeData} for the pending data changes as one event.
+   */
+  private firePendingDataChanges() {
+    if (this.pendingDataChanges.size === 0) return;
+    const changes = [...this.pendingDataChanges];
+    this.pendingDataChanges.clear();
+    const node = changes.includes(undefined) ? undefined : (changes as T[]);
+    this.traceDataChange("Firing data change", node);
+    this.onChangeEmitter.fire(node);
+    // VSCode calls the provider for the refresh only after a round trip, so firing is activity too
+    this.startIdleCountdown();
+  }
+
+  /**
+   * Mark the tree busy and start the idle countdown, or restart it if it is running.
+   */
+  private startIdleCountdown() {
+    this.isIdle = false;
+    if (this.idleTimer) this.idleTimer.refresh();
+    else
+      this.idleTimer = setTimeout(() => {
+        if (this.numPendingCalls > 0) {
+          // the call that finishes last restarts the countdown
+          this.logger.trace(`Idle timeout with ${this.numPendingCalls} calls pending`);
+          return;
+        }
+        this.isIdle = true;
+        this.firePendingDataChanges();
+      }, IDLE_TIMEOUT_MS);
+  }
+
+  /**
+   * Run a {@link TreeDataProvider} call, keeping the tree busy until it finishes.
+   *
+   * IMPROVE: stop waiting for a call that does not finish within a time limit, since until then it
+   * holds back every data change of the tree.
+   */
+  private async trackCall<R>(call: () => Promise<R>) {
+    this.numPendingCalls++;
+    this.startIdleCountdown();
+    try {
+      return await call();
+    } finally {
+      this.numPendingCalls--;
+      this.startIdleCountdown();
+    }
+  }
 
   async getData(): Promise<T[]> {
     if (this.promise) return await this.promise;
@@ -344,10 +473,36 @@ export class Tree<T extends TreeNode = TreeNode>
     listen(this.treeView.onDidCollapseElement, (event) =>
       this.updateCollapsibleState(event.element, TreeItemCollapsibleState.Collapsed),
     );
-    listen(this.treeView.onDidExpandElement, (event) =>
-      this.updateCollapsibleState(event.element, TreeItemCollapsibleState.Expanded),
-    );
-    this.registerDisposable(this.treeView);
+    listen(this.treeView.onDidExpandElement, (event) => {
+      /**
+       * An expand during a refresh of an ancestor can leave expanded descendants of the node
+       * without children. Such a refresh may be running while the tree is busy, so refresh the node
+       * once it is idle.
+       *
+       * DEP: drop the refresh once https://github.com/microsoft/vscode/issues/347997 is fixed.
+       */
+      if (!this.isIdle) {
+        this.logger.trace(
+          "Expanded while the tree is busy, refreshing the node when idle",
+          this.nodeForLog(event.element),
+        );
+        this.queueDataChange(event.element);
+      }
+      this.updateCollapsibleState(event.element, TreeItemCollapsibleState.Expanded);
+    });
+    this.registerDisposable(this.treeView, {
+      dispose: () => {
+        /**
+         * Drop the queued data changes, and the ones made from now on until a view created again
+         * fetches the root nodes, since the disposed view no longer listens to them.
+         */
+        clearTimeout(this.idleTimer);
+        // a cleared timer cannot be restarted, so the next call creates a new one
+        this.idleTimer = undefined;
+        this.pendingDataChanges.clear();
+        this.rootFetched = false;
+      },
+    });
     if (options?.decorationNames) {
       const dups = arrayFindDuplicates(options.decorationNames);
       assert(dups.length === 0, `Duplicate decoration names: ${dups.join(", ")}`);
@@ -389,8 +544,8 @@ export class Tree<T extends TreeNode = TreeNode>
   setData(data: T[], recursive?: boolean): void;
   setData(data: Promise<T[]>, recursive?: boolean): Promise<void>;
   async setData(data: Awaitable<T[]>, recursive = true) {
-    this.data.forEach((node) => this.clearMetadata(node, recursive));
-    this.onChangeEmitter.fire(undefined);
+    this.clearMetadata(this.data, recursive);
+    this.queueDataChange(undefined /* node */);
     if (data instanceof Promise) {
       this.promise = data;
       try {
@@ -410,10 +565,10 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   // OPTIMIZE: go over all Tree.dataChanged uese and add recursive = false where possible
-  dataChanged(node?: T | T[], recursive = true) {
-    const nodes = node ? (Array.isArray(node) ? node : [node]) : this.data;
-    for (const node of nodes) this.clearMetadata(node, recursive);
-    this.onChangeEmitter.fire(node);
+  dataChanged(node?: Arrayable<T>, recursive = true) {
+    // queue first, so that its log shows the tree items that clearing the metadata drops
+    this.queueDataChange(node);
+    this.clearMetadata(node ?? this.data, recursive);
   }
 
   /**
@@ -462,8 +617,7 @@ export class Tree<T extends TreeNode = TreeNode>
     if (prevState !== expectedState)
       logger.error(
         `Wrong previuos collapsible state on expand/collapse: expected ${collapsibleStateStr(expectedState)}, got ${collapsibleStateStr(prevState)}`,
-        node,
-        treeItem,
+        treeItemForLog(treeItem),
       );
 
     this.collapsibleState.set(id, state);
@@ -499,13 +653,17 @@ export class Tree<T extends TreeNode = TreeNode>
     return this.getExistingMetadata(node).tree;
   }
 
-  private clearMetadata(node: T, recursive: boolean) {
-    const metadata = this.getMetadata(node);
-    if (recursive && metadata.children)
-      metadata.children.forEach((child) => this.clearMetadata(child, recursive));
-    metadata.treeItem = undefined;
-    metadata.children = undefined;
-    metadata.decorations = undefined;
+  /**
+   * Clear the tree items, children and decorations cached for the nodes.
+   */
+  private clearMetadata(nodes: Arrayable<T>, recursive: boolean) {
+    for (const node of normalizeArray(nodes)) {
+      const metadata = this.getMetadata(node);
+      if (recursive) this.clearMetadata(metadata.children, recursive);
+      metadata.treeItem = undefined;
+      metadata.children = undefined;
+      metadata.decorations = undefined;
+    }
   }
 
   private getMetadata(node: T) {
@@ -585,23 +743,42 @@ export class Tree<T extends TreeNode = TreeNode>
       this.logger.trace(msg);
       return;
     }
-    const label = typeof treeItem.label === "string" ? treeItem.label : treeItem.label?.label;
+    this.logger.trace(msg, treeItemForLog(treeItem));
+  }
+
+  /**
+   * Log a trace line for a data change of the nodes, or of the whole tree as `<root>`.
+   */
+  private traceDataChange(message: string, node: Arrayable<T>) {
     this.logger.trace(
-      msg,
-      omitUndefinedValues({
-        label,
-        id: treeItem.id,
-        resourceUri: treeItem.resourceUri?.toString(),
-      }),
+      `${message}:`,
+      node === undefined
+        ? "<root>"
+        : normalizeArray(node).map((changed) => this.nodeForLog(changed)),
     );
+  }
+
+  /**
+   * Identify the node in one argument of a log call, by its tree item or else by its class name.
+   */
+  private nodeForLog(node: T) {
+    const treeItem = this.getMetadata(node).treeItem;
+    return treeItem ? treeItemForLog(treeItem) : node.constructor.name;
   }
 
   /*
    * TreeDataProvider impl
    */
 
-  // REFACTOR: go over all getTreeItem implementations and remove explicit caching
   getTreeItem(node: T) {
+    return this.trackCall(() => this.fetchTreeItem(node));
+  }
+
+  // REFACTOR: go over all getTreeItem implementations and remove explicit caching
+  /**
+   * Build the tree item of the node, or return the one cached in its metadata.
+   */
+  private fetchTreeItem(node: T) {
     return reportErrorsAndRethrow(
       async () => {
         const metadata = this.getMetadata(node);
@@ -710,7 +887,15 @@ export class Tree<T extends TreeNode = TreeNode>
     )();
   }
 
-  async getChildren(node?: T): Promise<T[] | undefined> {
+  getChildren(node?: T): Promise<T[] | undefined> {
+    if (node === undefined) this.rootFetched = true;
+    return this.trackCall(() => this.fetchChildren(node));
+  }
+
+  /**
+   * Get the children of the node, or the root nodes, caching the children in the node's metadata.
+   */
+  private async fetchChildren(node?: T): Promise<T[] | undefined> {
     if (node) {
       const metadata = this.getMetadata(node);
       this.traceCall(
@@ -775,6 +960,7 @@ export class Tree<T extends TreeNode = TreeNode>
     return treeItem;
   }
 
+  /** Same as {@link TreeDataProvider.onDidChangeTreeData}, fired only when the tree is idle. */
   get onDidChangeTreeData() {
     return this.onChangeEmitter.event;
   }
@@ -802,7 +988,7 @@ export class Tree<T extends TreeNode = TreeNode>
       const md = this.getMetadata(node);
       assertNotNull(md.treeItem);
       assertNotNull(md.treeItem.resourceUri, "Dragged node has no resourceUri");
-      this.logger.debug(`Dragging node`, sources[0], node);
+      this.logger.debug(`Dragging node`, treeItemForLog(md.treeItem));
       // DataTrasfer values must be JSON objects
       dataTransfer.set(
         this.mimeType,
@@ -823,7 +1009,7 @@ export class Tree<T extends TreeNode = TreeNode>
       );
       assertNotNull(source, "Can not find dragged node with uri", sourceUri);
       if (!target) {
-        this.logger.debug(`Tree view ${this.viewId}: dropping outside`, source);
+        this.logger.debug(`Tree view ${this.viewId}: dropping outside`, this.nodeForLog(source));
         return;
       }
       // if (source.__type === 'uri') logger.debug(`Tree view ${this.viewId}: dropping onto`, source, target);
@@ -831,7 +1017,7 @@ export class Tree<T extends TreeNode = TreeNode>
         await target.onDrop(source);
         return;
       }
-      this.logger.debug(`onDrop not implemented`, target);
+      this.logger.debug(`onDrop not implemented`, this.nodeForLog(target));
     })();
   }
 }
@@ -862,6 +1048,8 @@ export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   decorations?: Record<string, FileDecoration | undefined> | undefined;
 }
 
+// PRIVATE
+
 /**
  * Get unique tree item ID that vscode uses to remember decorations, collapsible state etc.
  *
@@ -869,6 +1057,18 @@ export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
  */
 function treeItemId(treeItem: TreeItem) {
   return treeItem.id ?? treeItem.resourceUri?.toString(true /* skipEncoding */);
+}
+
+/**
+ * Pick the fields that identify the tree item, to pass as one argument of a log call.
+ */
+function treeItemForLog(treeItem: TreeItem) {
+  const label = typeof treeItem.label === "string" ? treeItem.label : treeItem.label?.label;
+  return omitUndefinedValues({
+    label,
+    id: treeItem.id,
+    resourceUri: treeItem.resourceUri?.toString(),
+  });
 }
 
 function collapsibleStateStr(state: TreeItemCollapsibleState) {
