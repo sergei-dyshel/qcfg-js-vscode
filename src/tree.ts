@@ -305,6 +305,12 @@ export class Tree<T extends TreeNode = TreeNode>
    */
   private readonly allUris = new Set<string>();
 
+  /** Generation of the newest data change, where data changes are numbered from 1 in order. */
+  private generation = 0;
+
+  /** Generation of the newest data change of the whole tree. */
+  private rootChangeGeneration = 0;
+
   /** Whether VSCode has started fetching the root nodes, which it does once it creates the tree. */
   private rootFetched = false;
 
@@ -521,8 +527,12 @@ export class Tree<T extends TreeNode = TreeNode>
               if (!node) return;
 
               const metadata = this.getMetadata(node);
-              if (!metadata.decorations && node.getDecorations) {
+              if (
+                node.getDecorations &&
+                (!metadata.decorations || !this.isFresh(node, metadata.decorationsGeneration))
+              ) {
                 metadata.decorations = node.getDecorations() ?? {};
+                metadata.decorationsGeneration = this.generation;
                 for (const name in metadata.decorations)
                   assert(
                     options.decorationNames!.includes(name),
@@ -540,12 +550,10 @@ export class Tree<T extends TreeNode = TreeNode>
     return this;
   }
 
-  // OPTIMIZE: : go over all Tree.setData uses and add recursive = false where possible
-  setData(data: T[], recursive?: boolean): void;
-  setData(data: Promise<T[]>, recursive?: boolean): Promise<void>;
-  async setData(data: Awaitable<T[]>, recursive = true) {
-    this.clearMetadata(this.data, recursive);
-    this.queueDataChange(undefined /* node */);
+  setData(data: T[]): void;
+  setData(data: Promise<T[]>): Promise<void>;
+  async setData(data: Awaitable<T[]>) {
+    this.dataChanged();
     if (data instanceof Promise) {
       this.promise = data;
       try {
@@ -564,11 +572,16 @@ export class Tree<T extends TreeNode = TreeNode>
     );
   }
 
-  // OPTIMIZE: go over all Tree.dataChanged uese and add recursive = false where possible
-  dataChanged(node?: Arrayable<T>, recursive = true) {
-    // queue first, so that its log shows the tree items that clearing the metadata drops
+  /**
+   * Refresh the nodes, or the whole tree, and treat the data cached for their subtrees as stale.
+   */
+  dataChanged(node?: Arrayable<T>) {
+    const generation = ++this.generation;
+    if (node === undefined) this.rootChangeGeneration = generation;
+    else
+      for (const changed of normalizeArray(node))
+        this.getMetadata(changed).changeGeneration = generation;
     this.queueDataChange(node);
-    this.clearMetadata(node ?? this.data, recursive);
   }
 
   /**
@@ -629,14 +642,20 @@ export class Tree<T extends TreeNode = TreeNode>
     }
   }
 
+  /**
+   * Iterate over the node and its descendants, or the whole tree, through fresh cached children.
+   */
   *iterateNodes(root?: T): IterableIterator<T> {
     if (!root) {
-      for (const root of this.getDataSync()) for (const node of this.iterateNodes(root)) yield node;
+      for (const root of this.getDataSync())
+        yield* this.iterateFreshNodes(root, this.rootChangeGeneration);
       return;
     }
-    yield root;
-    for (const child of this.getMetadata(root).children ?? [])
-      for (const node of this.iterateNodes(child)) yield node;
+    const parent = this.getMetadata(root).parent;
+    yield* this.iterateFreshNodes(
+      root,
+      parent ? this.newestChangeGeneration(parent) : this.rootChangeGeneration,
+    );
   }
 
   findFirstNode(condition: (_: T) => boolean, root?: T) {
@@ -654,16 +673,31 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   /**
-   * Clear the tree items, children and decorations cached for the nodes.
+   * Iterate over the node and its descendants reachable through fresh cached children.
    */
-  private clearMetadata(nodes: Arrayable<T>, recursive: boolean) {
-    for (const node of normalizeArray(nodes)) {
-      const metadata = this.getMetadata(node);
-      if (recursive) this.clearMetadata(metadata.children, recursive);
-      metadata.treeItem = undefined;
-      metadata.children = undefined;
-      metadata.decorations = undefined;
-    }
+  private *iterateFreshNodes(node: T, ancestorsGeneration: number): IterableIterator<T> {
+    yield node;
+    const metadata = this.getMetadata(node);
+    const generation = Math.max(ancestorsGeneration, metadata.changeGeneration);
+    // children cached before a data change of the node or an ancestor are stale
+    if (metadata.childrenGeneration === undefined || metadata.childrenGeneration < generation)
+      return;
+    for (const child of metadata.children ?? []) yield* this.iterateFreshNodes(child, generation);
+  }
+
+  /**
+   * Get the generation of the newest data change of the node, an ancestor or the whole tree.
+   */
+  private newestChangeGeneration(node: T) {
+    let generation = this.rootChangeGeneration;
+    for (let current: T | undefined = node; current; current = this.getMetadata(current).parent)
+      generation = Math.max(generation, this.getMetadata(current).changeGeneration);
+    return generation;
+  }
+
+  /** Whether data cached for the node at the generation follows every data change covering it. */
+  private isFresh(node: T, generation: number | undefined) {
+    return generation !== undefined && generation >= this.newestChangeGeneration(node);
   }
 
   private getMetadata(node: T) {
@@ -782,10 +816,20 @@ export class Tree<T extends TreeNode = TreeNode>
     return reportErrorsAndRethrow(
       async () => {
         const metadata = this.getMetadata(node);
-        if (metadata.treeItem) {
+        if (metadata.treeItem && this.isFresh(node, metadata.treeItemGeneration)) {
           this.traceCall(node, "getTreeItem", metadata.treeItem, true /* cached */);
           return Promise.resolve(metadata.treeItem);
         }
+        /**
+         * Record the generation before awaiting the node, not after. A data change made while the
+         * node builds its tree item gets a newer generation, so the tree item stored below counts
+         * as stale, although the node may have built it from the data before the change. The next
+         * call then fetches it again instead of returning it from the cache. This call still
+         * returns it, and the refresh queued by the data change asks again once the tree is idle.
+         * Recording the generation after the await would mark that tree item as fresh, and the
+         * refresh would get it from the cache.
+         */
+        const generation = this.generation;
         const treeItem = await node.getTreeItem();
         this.traceCall(node, "getTreeItem", treeItem, false /* cached */);
         // this will overwrite checkboxState if it was provided by getTreeItem
@@ -838,6 +882,7 @@ export class Tree<T extends TreeNode = TreeNode>
         }
 
         metadata.treeItem = treeItem;
+        metadata.treeItemGeneration = generation;
 
         if (treeItem.resourceUri) {
           this.allUris.add(treeItem.resourceUri.toString());
@@ -870,9 +915,9 @@ export class Tree<T extends TreeNode = TreeNode>
             node,
           );
           /**
-           * If node is not reachable, then we probably cleared metadata on one of its parents, and
-           * decoration provider won't be able to find it anyway, so ther is not point to emit
-           * change
+           * If node is not reachable, then the cached children of one of its parents are probably
+           * stale, and decoration provider won't be able to find it anyway, so ther is not point to
+           * emit change
            */
           if (this.findNodeByUri(uri)) {
             this.decorationChangeEmitter.fire(uri);
@@ -898,13 +943,11 @@ export class Tree<T extends TreeNode = TreeNode>
   private async fetchChildren(node?: T): Promise<T[] | undefined> {
     if (node) {
       const metadata = this.getMetadata(node);
-      this.traceCall(
-        node,
-        "getChildren",
-        metadata.treeItem,
-        metadata.children !== undefined /* cached */,
-      );
-      if (metadata.children) return Promise.resolve(metadata.children);
+      const cached = this.isFresh(node, metadata.childrenGeneration)
+        ? metadata.children
+        : undefined;
+      this.traceCall(node, "getChildren", metadata.treeItem, cached !== undefined /* cached */);
+      if (cached) return Promise.resolve(cached);
     }
 
     return reportErrorsNoRethrow(
@@ -926,13 +969,16 @@ export class Tree<T extends TreeNode = TreeNode>
           );
         }
 
+        // recorded before the await, for the reason given in `fetchTreeItem`
+        const generation = this.generation;
         metadata.children = ((await node.getChildren?.()) ?? []) as T[];
+        metadata.childrenGeneration = generation;
         for (const child of metadata.children) {
           const childMetadata = this.getMetadata(child);
           childMetadata.parent = node;
           /**
-           * We fire decoration change in `getTreeItem` for too but if parent metadata is cleared we
-           * won't be able to find the node until `getChildren` is resolved
+           * We fire decoration change in `getTreeItem` for too but if the parent's cached children
+           * are stale we won't be able to find the node until `getChildren` is resolved
            */
           if (childMetadata.treeItem?.resourceUri) {
             this.decorationChangeEmitter.fire(childMetadata.treeItem.resourceUri);
@@ -1042,10 +1088,25 @@ export namespace Tree {
 
 export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   constructor(readonly tree: Tree<T>) {}
+
+  /** Generation of the newest data change of the node, see {@link Tree.dataChanged}. */
+  changeGeneration = 0;
+
   treeItem?: TreeItem;
+
+  /** Generation at which the cached {@link TreeNodeMetadata.treeItem} was fetched. */
+  treeItemGeneration?: number;
+
   children?: T[];
+
+  /** Generation at which the cached {@link TreeNodeMetadata.children} were fetched. */
+  childrenGeneration?: number;
+
   parent?: T;
   decorations?: Record<string, FileDecoration | undefined> | undefined;
+
+  /** Generation at which the cached {@link TreeNodeMetadata.decorations} were computed. */
+  decorationsGeneration?: number;
 }
 
 // PRIVATE
