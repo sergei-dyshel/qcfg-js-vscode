@@ -9,7 +9,8 @@
     "extensionsAny",
     "quickPickSortByLabel",
     "resolvers",
-    "tabInputMultiDiff"
+    "tabInputMultiDiff",
+    "treeViewReveal"
   ],
   "exports": {
     ".": "./src/index.ts",

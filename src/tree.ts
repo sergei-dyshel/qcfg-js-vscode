@@ -1,6 +1,6 @@
 import { InstanceLogger, type Logger, ModuleLogger } from "@sergei-dyshel/node/logging";
 import { DisposableContainer } from "@sergei-dyshel/typescript";
-import { arrayFindDuplicates, mapAsync, normalizeArray } from "@sergei-dyshel/typescript/array";
+import { arrayFindDuplicates, normalizeArray } from "@sergei-dyshel/typescript/array";
 import { enumUtil } from "@sergei-dyshel/typescript/enum";
 import {
   assert,
@@ -32,7 +32,12 @@ import {
   window,
 } from "vscode";
 import { libraryLogger } from "./common";
-import { listen, reportErrorsAndRethrow, reportErrorsNoRethrow } from "./error-handling";
+import {
+  listen,
+  reportAsyncErrors,
+  reportErrorsAndRethrow,
+  reportErrorsNoRethrow,
+} from "./error-handling";
 import { Commands } from "./namespaces/commands";
 import { URI } from "./uri";
 
@@ -367,6 +372,9 @@ export class Tree<T extends TreeNode = TreeNode>
   /** Timer that makes the tree idle once it expires with no provider call pending. */
   private idleTimer?: NodeJS.Timeout;
 
+  /** Reveal waiting for the tree to become idle, the latest one requested. */
+  private pendingReveal?: RevealRequest<T>;
+
   /**
    * Fire {@link Tree.onDidChangeTreeData} for the nodes, or the whole tree, when the tree is idle.
    *
@@ -415,10 +423,10 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   /**
-   * Fire {@link Tree.onDidChangeTreeData} for the pending data changes as one event.
+   * Fire {@link Tree.onDidChangeTreeData} for the pending data changes, and return whether it did.
    */
   private firePendingDataChanges() {
-    if (this.pendingDataChanges.size === 0) return;
+    if (this.pendingDataChanges.size === 0) return false;
     const changes = [...this.pendingDataChanges];
     this.pendingDataChanges.clear();
     const node = changes.includes(undefined) ? undefined : (changes as T[]);
@@ -426,6 +434,7 @@ export class Tree<T extends TreeNode = TreeNode>
     this.onChangeEmitter.fire(node);
     // VSCode calls the provider for the refresh only after a round trip, so firing is activity too
     this.startIdleCountdown();
+    return true;
   }
 
   /**
@@ -442,7 +451,12 @@ export class Tree<T extends TreeNode = TreeNode>
           return;
         }
         this.isIdle = true;
-        this.firePendingDataChanges();
+        // a fired data change makes the tree busy, and the reveal waits for its refresh
+        if (!this.firePendingDataChanges() && this.pendingReveal) {
+          const { node, options } = this.pendingReveal;
+          this.pendingReveal = undefined;
+          reportAsyncErrors(this.treeView.reveal(node, options));
+        }
       }, IDLE_TIMEOUT_MS);
   }
 
@@ -450,7 +464,7 @@ export class Tree<T extends TreeNode = TreeNode>
    * Run a {@link TreeDataProvider} call, keeping the tree busy until it finishes.
    *
    * IMPROVE: stop waiting for a call that does not finish within a time limit, since until then it
-   * holds back every data change of the tree.
+   * holds back every data change and reveal of the tree.
    */
   private async trackCall<R>(call: () => Promise<R>) {
     this.numPendingCalls++;
@@ -541,13 +555,15 @@ export class Tree<T extends TreeNode = TreeNode>
     this.registerDisposable(this.treeView, {
       dispose: () => {
         /**
-         * Drop the queued data changes, and the ones made from now on until a view created again
-         * fetches the root nodes, since the disposed view no longer listens to them.
+         * Drop the queued data changes and reveal, and the data changes made from now on until a
+         * view created again fetches the root nodes, since the disposed view no longer listens to
+         * them.
          */
         clearTimeout(this.idleTimer);
         // a cleared timer cannot be restarted, so the next call creates a new one
         this.idleTimer = undefined;
         this.pendingDataChanges.clear();
+        this.pendingReveal = undefined;
         this.rootFetched = false;
       },
     });
@@ -612,21 +628,58 @@ export class Tree<T extends TreeNode = TreeNode>
   }
 
   /**
-   * Expand every root node by the given number of levels, or by one.
+   * Reveal the node in the view once the tree is idle.
+   *
+   * A reveal requested while the tree is busy, or while data changes wait to be fired, runs once
+   * the tree becomes idle, and a later such reveal replaces it. A data change of the whole tree
+   * drops it. The promise of such a reveal resolves at once, and its failure is reported when the
+   * reveal runs. A reveal that runs at once rejects when it fails. VSCode can also resolve a reveal
+   * without revealing the node, e.g. when it does not find one of the node's ancestors.
+   *
+   * NOTE: do not call it from a handler of {@link TreeView.onDidChangeVisibility} or
+   * {@link TreeView.onDidExpandElement}. These events arrive before VSCode starts the fetches they
+   * cause, so the tree still looks idle and the reveal runs during those fetches.
+   *
+   * DEP: reconsider the wait once https://github.com/microsoft/vscode/issues/348295 is fixed.
    */
-  async expandAll(levels?: number) {
-    await mapAsync(this.data, async (node) =>
-      this.treeView.reveal(node, { expand: levels ?? true }),
+  reveal(node: T, options?: RevealOptions): Promise<void>;
+
+  /** Open the view at once, focusing it if asked to, since VSCode reveals nothing without a node. */
+  reveal(node: undefined, options?: Pick<RevealOptions, "focus">): Promise<void>;
+
+  async reveal(node: T | undefined, options?: RevealOptions) {
+    /**
+     * IMPROVE: keep the tree busy while the reveal runs. A data change or another reveal in that
+     * time runs during the fetches that the reveal starts, which is the overlap of
+     * https://github.com/microsoft/vscode/issues/348295. The window is a few milliseconds, since
+     * the fetches are answered from the cache.
+     */
+    // opening the view resolves no node, so it does not need to wait
+    if (node === undefined || (this.isIdle && this.pendingDataChanges.size === 0)) {
+      await this.treeView.reveal(node, options);
+      return;
+    }
+    this.logger.trace(
+      `Delaying reveal until idle (pendingCalls=${this.numPendingCalls})`,
+      this.nodeForLog(node),
     );
+    this.pendingReveal = { node, options };
   }
 
   /**
    * Refresh the nodes, or the whole tree, and treat the data cached for their subtrees as stale.
+   *
+   * NOTE: do not call it, or {@link Tree.setData}, from a method that provides the data of a node,
+   * such as {@link TreeNode.getChildren}. The data change can make the data being provided stale,
+   * and the refresh that it queues calls the method again, so the tree keeps refreshing.
    */
   dataChanged(node?: Arrayable<T>) {
     const generation = ++this.generation;
-    if (node === undefined) this.rootChangeGeneration = generation;
-    else
+    if (node === undefined) {
+      this.rootChangeGeneration = generation;
+      // a refresh of the whole tree may remove the node to reveal
+      this.pendingReveal = undefined;
+    } else
       for (const changed of normalizeArray(node))
         this.getMetadata(changed).changeGeneration = generation;
     this.queueDataChange(node);
@@ -1191,6 +1244,15 @@ export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
 }
 
 // PRIVATE
+
+/** Options of {@link TreeView.reveal}. */
+type RevealOptions = NonNullable<Parameters<TreeView<unknown>["reveal"]>[1]>;
+
+/** Node to reveal, with the options of the reveal. */
+interface RevealRequest<T> {
+  node: T;
+  options?: RevealOptions;
+}
 
 /**
  * Get unique tree item ID that vscode uses to remember decorations, collapsible state etc.
