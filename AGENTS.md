@@ -43,6 +43,7 @@ This package uses VSCode proposed APIs — see `enabledApiProposals` in `package
 - **QuickPick with free-text entry** (`QuickPickWrapper`/`StringQuickPick` from `@sergei-dyshel/vscode`): a QuickPick only accepts items from its list — to let the user enter a _new_ value, inject the typed filter text as an extra first item from an `onDidChangeValue` handler (skip injection when the text is empty or already among the items). To conditionally reject an accepted item and keep the picker open, pass a `validate` predicate to `select()`.
 - **Do not await work in `activate()` that commands do not depend on; start it with `reportAsyncErrors` instead.** VSCode holds a command run while its extension is still activating until `activate()` resolves, so a slow await at the end of activation delays the first run of every command and keybinding of the extension.
 - **Parse a string that is a URI with `vscode.Uri.parse` and match its parts** (`scheme`, `authority`, `path`, `fragment`) rather than one regex over the whole string. `Uri.parse` decodes each part, so the matching sees no percent escapes. A regex over the text stays the tool for finding a link inside free text, such as a review description.
+- **Check `uri.scheme === "file"` before using `uri.fsPath` as a path on disk.** A URI of a virtual file system (e.g. a `git:` revision) has an `fsPath` too, but no file backs it, so a copied or opened path points at nothing. Fail with `check` when the scheme differs.
 
 ### `Commands` decorator mechanics (gotchas)
 

@@ -31,7 +31,13 @@ export const Menu = {
    */
   EDITOR_TITLE: "editor/title",
 
-  /** Editor line number context menu (need to click on the number itself) */
+  /**
+   * Editor line number context menu (need to click on the number itself).
+   *
+   * A command run from it gets the `LineContext` of the clicked line as its argument.
+   *
+   * NOTE: resolve the argument with `getLineContext` or `getLineRangeContext`.
+   */
   LINE_NUMBER_CONTEXT: "editor/lineNumber/context",
 
   /** Multi-file diff editor title menu bar */

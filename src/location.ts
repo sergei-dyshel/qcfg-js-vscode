@@ -1,14 +1,17 @@
 import { defaultCompare } from "@sergei-dyshel/typescript/array";
+import { assert } from "@sergei-dyshel/typescript/error";
 import {
   Location,
   Position,
   Range,
   Selection,
   type TextEditor,
+  Uri,
   type ViewColumn,
   window,
 } from "vscode";
 import { URI } from "./uri";
+import { getActiveTextEditor } from "./window";
 
 //
 // Position
@@ -146,4 +149,74 @@ export function locationStart(loc: Location) {
 
 export function reverseSelection(sel: Selection): Selection {
   return new Selection(sel.active, sel.anchor);
+}
+
+//
+// Line number context menu
+//
+
+/** Passed as argument to commands running from line number context menu */
+export interface LineContext {
+  uri: Uri;
+  /** 1-based line number */
+  lineNumber: number;
+}
+
+/** Lines a command runs on, as resolved by {@link getLineRangeContext}. */
+export interface LineRangeContext {
+  uri: Uri;
+  /** 1-based */
+  startLine: number;
+  /** 1-based */
+  endLine: number;
+}
+
+/**
+ * Resolve the line a command runs on: the clicked line in the line number context menu, otherwise
+ * the cursor line of the active editor.
+ */
+export function getLineContext(contextOrUri: LineContext | Uri | undefined): LineContext {
+  if (contextOrUri === undefined || contextOrUri instanceof Uri) {
+    const editor = getActiveTextEditor();
+    const uri = contextOrUri ?? editor.document.uri;
+    assert(URI.equals(uri, editor.document.uri), "Active editor has wrong URI");
+    return {
+      uri,
+      lineNumber: editor.selection.active.line + 1,
+    };
+  }
+  return contextOrUri;
+}
+
+/**
+ * Resolve the lines a command runs on: the lines of the primary selection of the active editor, or
+ * the clicked line in the line number context menu of another editor.
+ *
+ * In the active editor the line number context menu passes only the clicked line, so the selection
+ * is used instead. Right-clicking a line number outside the selection selects that line, and
+ * right-clicking one inside the selection keeps it, so the selection always holds the clicked
+ * line.
+ */
+export function getLineRangeContext(contextOrUri: LineContext | Uri | undefined): LineRangeContext {
+  if (contextOrUri === undefined || contextOrUri instanceof Uri) {
+    const editor = getActiveTextEditor();
+    const uri = contextOrUri ?? editor.document.uri;
+    assert(URI.equals(uri, editor.document.uri), "Active editor has wrong URI");
+    return { uri, ...selectionLines(editor) };
+  }
+  const { uri, lineNumber } = contextOrUri;
+  const editor = window.activeTextEditor;
+  if (editor && URI.equals(uri, editor.document.uri)) return { uri, ...selectionLines(editor) };
+  return { uri, startLine: lineNumber, endLine: lineNumber };
+}
+
+// PRIVATE
+
+/**
+ * Get the 1-based lines that the primary selection of the editor covers.
+ */
+function selectionLines(editor: TextEditor) {
+  // a selection ending at column 0 does not cover that line
+  const lines = rangeExpandLinewise(editor.selection);
+  return { startLine: lines.start.line + 1, endLine: lines.end.line };
 }
