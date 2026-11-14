@@ -92,6 +92,7 @@ export namespace BuiltinIcon {
   export const ISSUES = new Icon("issues");
   export const EYE = new Icon("eye");
   export const EYE_CLOSED = new Icon("eye-closed");
+  export const WARNING = new Icon("warning");
 }
 
 export class FontIcon extends Icon {

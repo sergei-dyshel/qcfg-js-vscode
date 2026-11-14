@@ -6,6 +6,7 @@ import {
   assert,
   AssertionError,
   assertNotNull,
+  formatError,
   LoggableError,
 } from "@sergei-dyshel/typescript/error";
 import { objectGetOrSetProperty, omitUndefinedValues } from "@sergei-dyshel/typescript/object";
@@ -33,11 +34,13 @@ import {
 } from "vscode";
 import { libraryLogger } from "./common";
 import {
+  handleError,
   listen,
   reportAsyncErrors,
   reportErrorsAndRethrow,
   reportErrorsNoRethrow,
 } from "./error-handling";
+import { BuiltinIcon } from "./icon";
 import { Commands } from "./namespaces/commands";
 import { URI } from "./uri";
 
@@ -937,124 +940,123 @@ export class Tree<T extends TreeNode = TreeNode>
   /**
    * Build the tree item of the node, or return the one cached in its metadata.
    */
-  private fetchTreeItem(node: T) {
-    return reportErrorsAndRethrow(
-      async () => {
-        const metadata = this.getMetadata(node);
-        if (metadata.treeItem && this.isFresh(node, metadata.treeItemGeneration)) {
-          this.traceCall(node, "getTreeItem", metadata.treeItem, true /* cached */);
-          return Promise.resolve(metadata.treeItem);
-        }
-        /**
-         * Record the generation before awaiting the node, not after. A data change made while the
-         * node builds its tree item gets a newer generation, so the tree item stored below counts
-         * as stale, although the node may have built it from the data before the change. The next
-         * call then fetches it again instead of returning it from the cache. This call still
-         * returns it, and the refresh queued by the data change asks again once the tree is idle.
-         * Recording the generation after the await would mark that tree item as fresh, and the
-         * refresh would get it from the cache.
-         */
-        const generation = this.generation;
-        const treeItem = await node.getTreeItem();
-        this.traceCall(node, "getTreeItem", treeItem, false /* cached */);
-        // this will overwrite checkboxState if it was provided by getTreeItem
-        if (node.getChecked)
-          treeItem.checkboxState = (await node.getChecked())
-            ? TreeItemCheckboxState.Checked
-            : TreeItemCheckboxState.Unchecked;
-        // if available, copy static property viewItemId from node class so that
-        // commands defined with decorator would work (the "when" clause)
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
-        const viewItemMetadata = Commands.getMetadata(
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-          (node as any)?.constructor,
-        ) as Commands.ViewItemMetadata | undefined;
-        const viewItemId = viewItemMetadata?.viewItemId;
-        if (viewItemId) {
-          // the same value is allowed, e.g. set by a base class for its subclasses without a decorator
-          assert(
-            treeItem.contextValue === undefined || treeItem.contextValue === viewItemId,
-            "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
-            treeItem,
-          );
-          treeItem.contextValue = viewItemId;
-        }
+  private async fetchTreeItem(node: T) {
+    try {
+      const metadata = this.getMetadata(node);
+      if (metadata.treeItem && this.isFresh(node, metadata.treeItemGeneration)) {
+        this.traceCall(node, "getTreeItem", metadata.treeItem, true /* cached */);
+        return metadata.treeItem;
+      }
+      /**
+       * Record the generation before awaiting the node, not after. A data change made while the
+       * node builds its tree item gets a newer generation, so the tree item stored below counts as
+       * stale, although the node may have built it from the data before the change. The next call
+       * then fetches it again instead of returning it from the cache. This call still returns it,
+       * and the refresh queued by the data change asks again once the tree is idle. Recording the
+       * generation after the await would mark that tree item as fresh, and the refresh would get it
+       * from the cache.
+       */
+      const generation = this.generation;
+      const treeItem = await node.getTreeItem();
+      this.traceCall(node, "getTreeItem", treeItem, false /* cached */);
+      // this will overwrite checkboxState if it was provided by getTreeItem
+      if (node.getChecked)
+        treeItem.checkboxState = (await node.getChecked())
+          ? TreeItemCheckboxState.Checked
+          : TreeItemCheckboxState.Unchecked;
+      // if available, copy static property viewItemId from node class so that
+      // commands defined with decorator would work (the "when" clause)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
+      const viewItemMetadata = Commands.getMetadata(
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+        (node as any)?.constructor,
+      ) as Commands.ViewItemMetadata | undefined;
+      const viewItemId = viewItemMetadata?.viewItemId;
+      if (viewItemId) {
+        // the same value is allowed, e.g. set by a base class for its subclasses without a decorator
+        assert(
+          treeItem.contextValue === undefined || treeItem.contextValue === viewItemId,
+          "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
+          treeItem,
+        );
+        treeItem.contextValue = viewItemId;
+      }
 
-        const parentTreeItem = metadata.parent
-          ? await this.getTreeItem(metadata.parent)
-          : undefined;
-        const pathSegments = normalizeArray(node.getUriPathSegments?.());
-        if (pathSegments.length > 0) {
-          if (treeItem.resourceUri) {
-            treeItem.resourceUri = URI.appendPath(treeItem.resourceUri, ...pathSegments);
-          } else {
-            if (!metadata.parent) {
-              throw new AssertionError(
-                `Node only defines path segments but has no parent`,
-                metadata,
-                node,
-              );
-            }
-            const parentUri = parentTreeItem?.resourceUri;
-            if (!parentUri)
-              throw new LoggableError(
-                `Node only defines path segments but parent node does not provide resourceUri`,
-                { data: [node] },
-              );
-            const resourceId = URI.appendPath(parentUri, ...pathSegments);
-            treeItem.resourceUri = resourceId;
-          }
-        }
-
-        metadata.treeItem = treeItem;
-        metadata.treeItemGeneration = generation;
-
+      const parentTreeItem = metadata.parent ? await this.getTreeItem(metadata.parent) : undefined;
+      const pathSegments = normalizeArray(node.getUriPathSegments?.());
+      if (pathSegments.length > 0) {
         if (treeItem.resourceUri) {
-          this.allUris.add(treeItem.resourceUri.toString());
-        }
-
-        const id = treeItemId(treeItem);
-        if (id) {
-          const prevState = this.collapsibleState.get(id);
-          /**
-           * If the node was previously a leaf (based on collapsible state, not actual children),
-           * then new collapsible may be valid. But if it already was non-leaf, then we can not mark
-           * it as a leaf just because of collapsible state - its actual state may depend on
-           * expand/collapse actions.
-           *
-           * The open question is: what if actually becomes a leaf, which state should we update?
-           */
-          if (isLeaf(prevState)) {
-            this.collapsibleState.set(
-              id,
-              treeItem.collapsibleState ?? TreeItemCollapsibleState.None,
+          treeItem.resourceUri = URI.appendPath(treeItem.resourceUri, ...pathSegments);
+        } else {
+          if (!metadata.parent) {
+            throw new AssertionError(
+              `Node only defines path segments but has no parent`,
+              metadata,
+              node,
             );
           }
+          const parentUri = parentTreeItem?.resourceUri;
+          if (!parentUri)
+            throw new LoggableError(
+              `Node only defines path segments but parent node does not provide resourceUri`,
+              { data: [node] },
+            );
+          const resourceId = URI.appendPath(parentUri, ...pathSegments);
+          treeItem.resourceUri = resourceId;
         }
+      }
 
-        if (node.getDecorations) {
-          const uri = treeItem.resourceUri;
-          assertNotNull(
-            uri,
-            `Can not have getDecorations defined on node which doesn't provide resourceUri`,
-            node,
-          );
-          /**
-           * If node is not reachable, then the cached children of one of its parents are probably
-           * stale, and decoration provider won't be able to find it anyway, so ther is not point to
-           * emit change
-           */
-          if (this.findNodeByUri(uri)) {
-            this.decorationChangeEmitter.fire(uri);
-          }
+      metadata.treeItem = treeItem;
+      metadata.treeItemGeneration = generation;
+
+      if (treeItem.resourceUri) {
+        this.allUris.add(treeItem.resourceUri.toString());
+      }
+
+      const id = treeItemId(treeItem);
+      if (id) {
+        const prevState = this.collapsibleState.get(id);
+        /**
+         * If the node was previously a leaf (based on collapsible state, not actual children), then
+         * new collapsible may be valid. But if it already was non-leaf, then we can not mark it as
+         * a leaf just because of collapsible state - its actual state may depend on expand/collapse
+         * actions.
+         *
+         * The open question is: what if actually becomes a leaf, which state should we update?
+         */
+        if (isLeaf(prevState)) {
+          this.collapsibleState.set(id, treeItem.collapsibleState ?? TreeItemCollapsibleState.None);
         }
+      }
 
-        return treeItem;
-      },
-      {
-        prefix: "getTreeItem failed: ",
-      },
-    )();
+      if (node.getDecorations) {
+        const uri = treeItem.resourceUri;
+        assertNotNull(
+          uri,
+          `Can not have getDecorations defined on node which doesn't provide resourceUri`,
+          node,
+        );
+        /**
+         * If node is not reachable, then the cached children of one of its parents are probably
+         * stale, and decoration provider won't be able to find it anyway, so ther is not point to
+         * emit change
+         */
+        if (this.findNodeByUri(uri)) {
+          this.decorationChangeEmitter.fire(uri);
+        }
+      }
+
+      return treeItem;
+    } catch (err) {
+      /**
+       * A rejection would leave every node that VSCode fetches in the same batch without children.
+       *
+       * DEP: reconsider the fallback once https://github.com/microsoft/vscode/issues/348296 is
+       * fixed.
+       */
+      handleError(err, { msgPrefix: "getTreeItem failed: " });
+      return failedTreeItem(err);
+    }
   }
 
   getChildren(node?: T): Promise<T[] | undefined> {
@@ -1075,44 +1077,55 @@ export class Tree<T extends TreeNode = TreeNode>
       if (cached) return Promise.resolve(cached);
     }
 
-    return reportErrorsNoRethrow(
-      async () => {
-        if (node === undefined) {
-          if (this.promise) {
-            this.data = await this.promise;
-          }
-          this.logger.trace("<root>.getChildren");
-          return this.data;
+    try {
+      if (node === undefined) {
+        if (this.promise) {
+          this.data = await this.promise;
         }
-        const metadata = this.getMetadata(node);
-        const treeItem = metadata.treeItem;
-        if (treeItem) {
-          assert(
-            !isLeaf(treeItem.collapsibleState),
-            "TreeDataProvider.getChildren callsed a node",
-            treeItem,
-          );
-        }
+        this.logger.trace("<root>.getChildren");
+        return this.data;
+      }
+      const metadata = this.getMetadata(node);
+      const treeItem = metadata.treeItem;
+      if (treeItem) {
+        assert(
+          !isLeaf(treeItem.collapsibleState),
+          "TreeDataProvider.getChildren callsed a node",
+          treeItem,
+        );
+      }
 
-        // recorded before the await, for the reason given in `fetchTreeItem`
-        const generation = this.generation;
-        metadata.children = ((await node.getChildren?.()) ?? []) as T[];
-        metadata.childrenGeneration = generation;
-        for (const child of metadata.children) {
-          const childMetadata = this.getMetadata(child);
-          childMetadata.parent = node;
-          /**
-           * We fire decoration change in `getTreeItem` for too but if the parent's cached children
-           * are stale we won't be able to find the node until `getChildren` is resolved
-           */
-          if (childMetadata.treeItem?.resourceUri) {
-            this.decorationChangeEmitter.fire(childMetadata.treeItem.resourceUri);
-          }
+      // recorded before the await, for the reason given in `fetchTreeItem`
+      const generation = this.generation;
+      metadata.children = ((await node.getChildren?.()) ?? []) as T[];
+      metadata.childrenGeneration = generation;
+      for (const child of metadata.children) {
+        const childMetadata = this.getMetadata(child);
+        childMetadata.parent = node;
+        /**
+         * We fire decoration change in `getTreeItem` for too but if the parent's cached children
+         * are stale we won't be able to find the node until `getChildren` is resolved
+         */
+        if (childMetadata.treeItem?.resourceUri) {
+          this.decorationChangeEmitter.fire(childMetadata.treeItem.resourceUri);
         }
-        return metadata.children;
-      },
-      { prefix: "getChildren failed: " },
-    )();
+      }
+      return metadata.children;
+    } catch (err) {
+      handleError(err, { msgPrefix: "getChildren failed: " });
+      /**
+       * The placeholder tells the failure apart from a node that VSCode left without children. The
+       * root fails only when the promise given to {@link Tree.setData} rejects, and its caller gets
+       * it.
+       *
+       * DEP: reconsider the placeholder once https://github.com/microsoft/vscode/issues/348296 is
+       * fixed.
+       */
+      if (!node) return [];
+      const placeholder = new StaticTreeNode({ treeItem: failedTreeItem(err) }) as unknown as T;
+      this.getMetadata(placeholder).parent = node;
+      return [placeholder];
+    }
   }
 
   getParent(node: T): T | undefined {
@@ -1123,11 +1136,21 @@ export class Tree<T extends TreeNode = TreeNode>
 
   async resolveTreeItem(treeItem: TreeItem, node: T, _: CancellationToken) {
     if (!node.resolveTreeItem) return undefined;
-    const resolved = await node.resolveTreeItem();
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    if (!resolved) return undefined;
-    treeItem.tooltip = resolved.tooltip ?? treeItem.tooltip;
-    treeItem.command = resolved.command ?? treeItem.command;
+    try {
+      const resolved = await node.resolveTreeItem();
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+      if (!resolved) return undefined;
+      treeItem.tooltip = resolved.tooltip ?? treeItem.tooltip;
+      treeItem.command = resolved.command ?? treeItem.command;
+    } catch (err) {
+      // DEP: reconsider the catch once https://github.com/microsoft/vscode/issues/348296 is fixed
+      handleError(err, { msgPrefix: "resolveTreeItem failed: " });
+      /**
+       * IMPROVE: keep a tooltip that the node provided up front, since the error then hides it.
+       * VSCode keeps an existing tooltip anyway, so the error shows only when the node has none.
+       */
+      treeItem.tooltip = formatError(err, { showCause: true });
+    }
     return treeItem;
   }
 
@@ -1283,4 +1306,16 @@ function collapsibleStateStr(state: TreeItemCollapsibleState) {
 /** Check whether the collapsible state marks a leaf, counting an unset state as one. */
 function isLeaf(state?: TreeItemCollapsibleState) {
   return state === TreeItemCollapsibleState.None || state === undefined;
+}
+/**
+ * Create the warning tree item shown for a node whose data failed to load.
+ *
+ * It cannot be expanded and shows the error in its tooltip. It has no ID, so the extension host
+ * derives its handle from its label, unique among its siblings.
+ */
+function failedTreeItem(err: unknown) {
+  const failed = new TreeItem("Failed to load", TreeItemCollapsibleState.None);
+  failed.iconPath = BuiltinIcon.WARNING.themeIcon;
+  failed.tooltip = formatError(err, { showCause: true });
+  return failed;
 }
