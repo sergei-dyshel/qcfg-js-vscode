@@ -621,11 +621,15 @@ export class Tree<T extends TreeNode = TreeNode>
     if (data instanceof Promise) {
       this.promise = data;
       try {
-        this.data = await data;
+        const nodes = await data;
+        // a later `setData` call has replaced the pending promise, and its nodes win
+        if (this.promise !== data) return;
+        this.data = nodes;
       } finally {
-        this.promise = undefined;
+        if (this.promise === data) this.promise = undefined;
       }
     } else {
+      this.promise = undefined;
       this.data = data;
     }
   }
@@ -984,9 +988,15 @@ export class Tree<T extends TreeNode = TreeNode>
 
       const parentTreeItem = metadata.parent ? await this.getTreeItem(metadata.parent) : undefined;
       const pathSegments = normalizeArray(node.getUriPathSegments?.());
+      /**
+       * A node can return the same tree item on every call (e.g. a `StaticTreeNode`), and the
+       * previous fetch then left the composed URI on it. Compose from the URI the node set itself.
+       */
+      const ownUri =
+        treeItem === metadata.treeItem ? metadata.ownResourceUri : treeItem.resourceUri;
       if (pathSegments.length > 0) {
-        if (treeItem.resourceUri) {
-          treeItem.resourceUri = URI.appendPath(treeItem.resourceUri, ...pathSegments);
+        if (ownUri) {
+          treeItem.resourceUri = URI.appendPath(ownUri, ...pathSegments);
         } else {
           if (!metadata.parent) {
             throw new AssertionError(
@@ -1006,8 +1016,17 @@ export class Tree<T extends TreeNode = TreeNode>
         }
       }
 
+      if (node.getDecorations)
+        assertNotNull(
+          treeItem.resourceUri,
+          `Can not have getDecorations defined on node which doesn't provide resourceUri`,
+          node,
+        );
+
+      // nothing above this point may fail, so that a failed fetch leaves the cache as it was
       metadata.treeItem = treeItem;
       metadata.treeItemGeneration = generation;
+      metadata.ownResourceUri = ownUri;
 
       if (treeItem.resourceUri) {
         this.allUris.add(treeItem.resourceUri.toString());
@@ -1029,22 +1048,13 @@ export class Tree<T extends TreeNode = TreeNode>
         }
       }
 
-      if (node.getDecorations) {
-        const uri = treeItem.resourceUri;
-        assertNotNull(
-          uri,
-          `Can not have getDecorations defined on node which doesn't provide resourceUri`,
-          node,
-        );
-        /**
-         * If node is not reachable, then the cached children of one of its parents are probably
-         * stale, and decoration provider won't be able to find it anyway, so ther is not point to
-         * emit change
-         */
-        if (this.findNodeByUri(uri)) {
-          this.decorationChangeEmitter.fire(uri);
-        }
-      }
+      /**
+       * If node is not reachable, then the cached children of one of its parents are probably
+       * stale, and decoration provider won't be able to find it anyway, so ther is not point to
+       * emit change
+       */
+      if (node.getDecorations && treeItem.resourceUri && this.findNodeByUri(treeItem.resourceUri))
+        this.decorationChangeEmitter.fire(treeItem.resourceUri);
 
       return treeItem;
     } catch (err) {
@@ -1079,11 +1089,9 @@ export class Tree<T extends TreeNode = TreeNode>
 
     try {
       if (node === undefined) {
-        if (this.promise) {
-          this.data = await this.promise;
-        }
         this.logger.trace("<root>.getChildren");
-        return this.data;
+        // `setData` assigns the nodes of a pending promise, so that an older promise cannot win
+        return await this.getData();
       }
       const metadata = this.getMetadata(node);
       const treeItem = metadata.treeItem;
@@ -1097,9 +1105,12 @@ export class Tree<T extends TreeNode = TreeNode>
 
       // recorded before the await, for the reason given in `fetchTreeItem`
       const generation = this.generation;
-      metadata.children = ((await node.getChildren?.()) ?? []) as T[];
+      const children = ((await node.getChildren?.()) ?? []) as T[];
+
+      // nothing above this point may fail, so that a failed fetch leaves the cache as it was
+      metadata.children = children;
       metadata.childrenGeneration = generation;
-      for (const child of metadata.children) {
+      for (const child of children) {
         const childMetadata = this.getMetadata(child);
         childMetadata.parent = node;
         /**
@@ -1110,7 +1121,7 @@ export class Tree<T extends TreeNode = TreeNode>
           this.decorationChangeEmitter.fire(childMetadata.treeItem.resourceUri);
         }
       }
-      return metadata.children;
+      return children;
     } catch (err) {
       handleError(err, { msgPrefix: "getChildren failed: " });
       /**
@@ -1250,6 +1261,14 @@ export class TreeNodeMetadata<T extends TreeNode = TreeNode> {
   /** Generation at which the cached {@link TreeNodeMetadata.treeItem} was fetched. */
   treeItemGeneration?: number;
 
+  /**
+   * Resource URI that the node's tree item had before the path segments were appended to it.
+   *
+   * Recorded when the node returns a tree item object the tree has not seen before, since a node
+   * may return the same object on every call.
+   */
+  ownResourceUri?: Uri;
+
   /** Children last fetched for the node. */
   children?: T[];
 
@@ -1307,6 +1326,7 @@ function collapsibleStateStr(state: TreeItemCollapsibleState) {
 function isLeaf(state?: TreeItemCollapsibleState) {
   return state === TreeItemCollapsibleState.None || state === undefined;
 }
+
 /**
  * Create the warning tree item shown for a node whose data failed to load.
  *
