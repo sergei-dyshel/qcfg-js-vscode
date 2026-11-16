@@ -77,6 +77,7 @@ export namespace BuiltinIcon {
   export const BEAKER = new Icon("beaker");
   export const SAVE = new Icon("save");
   export const FILTER = new Icon("filter");
+  export const FILTER_FILLED = new Icon("filter-filled");
   export const FOLDER_LIBRARY = new Icon("folder-library");
   export const SYNC = new Icon("sync");
   export const PERSON = new Icon("person");
