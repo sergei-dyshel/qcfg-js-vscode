@@ -63,6 +63,13 @@ export class UriContext extends StringContext {
   }
 }
 
+/**
+ * Context whose value is a comma-separated list of flags, built with {@link Flags}, which
+ * {@link FlagsContext.has} matches one flag of.
+ *
+ * NOTE: every context over the same key, such as `viewItem`, shares one flag namespace, so a flag
+ * name must be unique across the node classes of a view.
+ */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- T constrains has() argument type for callers
 export class FlagsContext<T extends string> extends Context {
   has(other: T) {

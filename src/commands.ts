@@ -175,7 +175,10 @@ export interface BaseMetadata {
    */
   nameSuffix?: string;
 
-  /** See {@link MenuItem.when}. When decorating class, it will be applied to all commands. */
+  /**
+   * See {@link MenuItem.when}. On a class it is AND-ed into every command of the class and of every
+   * decorated subclass, so it must hold for all their instances.
+   */
   when?: When.Clause;
 
   /**
@@ -294,6 +297,9 @@ export interface ViewItemMetadata extends ViewMetadata {
    * ID specific to particuliar type of tree view item.
    *
    * Using separate view item IDs for each type of item allows to separate commands.
+   *
+   * A subclass that sets its own ID gets a different `contextValue`, so the commands of its base
+   * class no longer match its nodes.
    */
   viewItemId?: string;
 }
