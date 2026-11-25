@@ -66,3 +66,4 @@ The generator can rewrite only those keys, `commands`, `menus`, `keybindings`, `
 - This is a **library**, not an extension — it has no `activate()` entrypoint.
 - Changes here affect all downstream VSCode extensions. After modifications, run the `release-all` task from the monorepo root.
 - Expose new modules using one of the three styles in `How to expose a module` in [packages/qcfg-js-typescript/AGENTS.md](../qcfg-js-typescript/AGENTS.md). Follow its distinction between package API exports and package-local namespace wrappers.
+- **An extension runs on the Node that VS Code's Electron bundles, not on the workspace's.** Before relying on a recent Node built-in or API in extension code, check it in that runtime, e.g. `ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code" -e 'console.log(process.versions.node)'`. The bundle imports built-ins at runtime, so a missing one fails only when the extension loads.
