@@ -332,7 +332,8 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
       initial?: boolean;
     },
   ) {
-    if (options?.initial) void reportErrorsNoRethrow(callback)(this.get(options.scope));
+    // the value is read inside the handler, so a value the schema rejects is reported, not thrown
+    if (options?.initial) void reportErrorsNoRethrow(() => callback(this.get(options.scope)))();
 
     return listen(workspace.onDidChangeConfiguration, (event: ConfigurationChangeEvent) => {
       if (event.affectsConfiguration(this.key, options?.scope)) {

@@ -26,6 +26,7 @@
     "./uri-factory": "./src/uri-factory.ts",
     "./progress": "./src/progress.ts",
     "./es-git": "./src/es-git.ts",
+    "./tree-sitter": "./src/tree-sitter.ts",
     "./open-external": "./src/open-external.ts"
   },
   "scripts": {
