@@ -1,3 +1,7 @@
 /vscode.proposed.*.d.ts
 /dist
 /out
+
+# Verbatim snapshot of the upstream VSCode extension API docs; see docs/vscode-api-official.md.
+/docs/*-official.md
+/docs/*-official/

@@ -13,6 +13,10 @@ For monorepo-wide instructions, see the root [AGENTS.md](../../AGENTS.md). Also 
 
 Modules are named after the VSCode area they wrap (for example `tree.ts` for tree views), so list `src/` to find the relevant one.
 
+## Upstream documentation snapshot
+
+[docs/vscode-api-official.md](docs/vscode-api-official.md) and the chapter files under [docs/vscode-api-official/](docs/vscode-api-official/) are a verbatim snapshot of the official VSCode extension API docs, the `api/` folder of the microsoft/vscode-docs repository. **Read it for what VSCode itself provides and how the bare API behaves**: the fields of a contribution point, an activation event, a when-clause context key, the arguments of a built-in command, a theme color or product icon id, the contract of a provider such as `TreeDataProvider`. **Do not copy its code patterns where this package has a mechanism of its own**, e.g. the `Commands` decorators and the generated manifest rather than `vscode.commands.registerCommand` with hand-written `contributes.commands` entries, and the config spec with `PropertyObject` rather than `workspace.getConfiguration`. `Extension patterns` below and the modules of `src/` show what is wrapped, so check them first and call the official API directly only for what no module covers. The snapshot's own header says how to read it and how it is rebuilt from upstream. **Never hand-edit it** (no reflowing, no code-fence languages, no `markdownlint --fix`): a VSCode insight gained during a session is proposed for this file, as `Memory files policy` in the root [AGENTS.md](../../AGENTS.md) requires. The snapshot is excluded from `lint-md` through `ignores` in this package's `.markdownlint-cli2.jsonc` and from Prettier through `.prettierignore`.
+
 ## Source layout
 
 - `src/` — library code. Exported via subpath imports (e.g. `@sergei-dyshel/vscode/config`).
