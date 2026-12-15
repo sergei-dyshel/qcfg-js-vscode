@@ -41,7 +41,11 @@ function expandTitle(root: string, title: string): string {
   const folderName = rootName;
   const rootNameShort = rootName;
   try {
-    return expandTemplate(title, { folderName, rootName, rootNameShort, remoteName: "" }, true);
+    return expandTemplate(
+      title,
+      { folderName, rootName, rootNameShort, remoteName: "" },
+      { throwWhenNotExist: true },
+    );
   } catch (err) {
     logger.error(`Could not expand window title "${title}: ${String(err)}`);
     return rootName;
