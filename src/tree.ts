@@ -269,7 +269,7 @@ export class RadioBoxGroup<T extends TreeNode> {
    *
    * To be overriden in subclasses.
    */
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  // eslint-disable-next-line @typescript-eslint/no-empty-function, class-methods-use-this -- subclasses override it
   onChecked(_node: T) {}
 
   /**
