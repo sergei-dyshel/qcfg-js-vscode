@@ -143,7 +143,7 @@ export class QuickPickWrapper<T, Q extends BaseQuickPickItem> extends Disposable
    */
   addButton(button: QuickInputButton, cb: () => void | Promise<void>) {
     this.globalButtons.set(button, cb);
-    this.qp.buttons = [...this.globalButtons.keys()];
+    this.qp.buttons = this.globalButtons.keys().toArray();
   }
 
   /**

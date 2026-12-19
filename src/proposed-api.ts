@@ -53,8 +53,8 @@ export namespace ProposedApi {
     const name = Extensions.name(ExtensionContext.get().extension);
     try {
       return await callback();
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("CANNOT use API proposal")) {
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("CANNOT use API proposal")) {
         if (
           !(await Message.confirm(
             `Extension "${name}" is using proposed APIs and needs to be allowlisted in runtime arguments. Do you want to proceed?`,
@@ -75,9 +75,8 @@ export namespace ProposedApi {
           "Now please restart the editor. Note that you need to quiet entire application, not just close single window.",
         );
         return;
-      } else {
-        throw error;
       }
+      throw err;
     }
   }
 

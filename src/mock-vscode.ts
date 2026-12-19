@@ -15,6 +15,7 @@ export class workspace {
   fs = undefined;
 }
 
+// eslint-disable-next-line unicorn/no-static-only-class -- mocks the `Uri` class of vscode
 export class Uri {
   static from(..._args: any[]) {
     return undefined;

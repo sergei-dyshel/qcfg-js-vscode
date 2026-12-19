@@ -183,20 +183,19 @@ export async function openMultiDiffEditor(
    */
 
   // vscode doesn't reveal specific range reliably so we need to adjust manually
-  if (reveal?.range) {
-    const editor = getActiveTextEditor();
-    assert(
-      URI.equals(editor.document.uri, reveal.modifiedUri),
-      "Expected active editor to be modified resource of multi-diff editor",
-    );
-    /**
-     * Vscode only scrolls to the range and does not select it. Accidental press of e.g. arrow keys
-     * will scroll back to previous location
-     */
-    editor.selection = rangeAsSelection(reveal.range);
-    /** If range is not visible, put it in the center. */
-    editor.revealRange(reveal.range, TextEditorRevealType.InCenterIfOutsideViewport);
-  }
+  if (!reveal?.range) return;
+  const editor = getActiveTextEditor();
+  assert(
+    URI.equals(editor.document.uri, reveal.modifiedUri),
+    "Expected active editor to be modified resource of multi-diff editor",
+  );
+  /**
+   * Vscode only scrolls to the range and does not select it. Accidental press of e.g. arrow keys
+   * will scroll back to previous location
+   */
+  editor.selection = rangeAsSelection(reveal.range);
+  /** If range is not visible, put it in the center. */
+  editor.revealRange(reveal.range, TextEditorRevealType.InCenterIfOutsideViewport);
 }
 
 export function restartExtensionHost() {
@@ -308,13 +307,13 @@ export async function openSettings(options?: string | IOpenSettingsActionOptions
  */
 export async function openWalkthrough(
   walkthroughID?: string | { category: string; step: string },
-  optionsOrToSide?: { toSide?: boolean; inactive?: boolean } | boolean,
+  optionsOrToSide: boolean | { toSide?: boolean; inactive?: boolean } = {},
 ) {
   await commands.executeCommand(
     "workbench.action.openWalkthrough",
     walkthroughID,
     // vscode chokes on `undefined`
-    optionsOrToSide ?? {},
+    optionsOrToSide,
   );
 }
 

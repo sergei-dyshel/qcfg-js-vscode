@@ -65,35 +65,33 @@ export class ExtensionPackageJson {
   }
 
   writeIfNeeded() {
-    if (!this.isUpToDate()) {
-      logger.warn(`Updating ${this.filename}`);
-      this.write();
-    }
+    if (this.isUpToDate()) return;
+    logger.warn(`Updating ${this.filename}`);
+    this.write();
   }
 
   async verify() {
-    if (!this.isUpToDate()) {
-      const answer = await Message.ask(
-        "info",
-        "package.json is not up to date, do you want to update it and reload?",
-        "Yes",
-        "No",
-        "Show diff",
-      );
-      if (answer === "Yes") {
-        this.write();
-        void commands.executeCommand("workbench.action.reloadWindow");
-      } else if (answer === "Show diff") {
-        const before = await workspace.openTextDocument({
-          language: "json",
-          content: this.origFormattedText,
-        });
-        const after = await workspace.openTextDocument({
-          language: "json",
-          content: this.formattedText,
-        });
-        await BuiltinCommand.openFileDiff("package.json", before.uri, after.uri);
-      }
+    if (this.isUpToDate()) return;
+    const answer = await Message.ask(
+      "info",
+      "package.json is not up to date, do you want to update it and reload?",
+      "Yes",
+      "No",
+      "Show diff",
+    );
+    if (answer === "Yes") {
+      this.write();
+      void commands.executeCommand("workbench.action.reloadWindow");
+    } else if (answer === "Show diff") {
+      const before = await workspace.openTextDocument({
+        language: "json",
+        content: this.origFormattedText,
+      });
+      const after = await workspace.openTextDocument({
+        language: "json",
+        content: this.formattedText,
+      });
+      await BuiltinCommand.openFileDiff("package.json", before.uri, after.uri);
     }
   }
 }

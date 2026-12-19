@@ -174,6 +174,7 @@ export class StaticTreeNode implements TreeNode {
 /**
  * Like {@link StaticTreeNode} but with checkbox.
  */
+// eslint-disable-next-line unicorn/consistent-compound-words
 export class StaticCheckBoxTreeNode extends StaticTreeNode {
   onChecked: TreeNode["onChecked"];
 
@@ -221,11 +222,11 @@ export function newTreeItem(
   treeItem.description = params.description;
   treeItem.contextValue = params.contextValue;
   treeItem.collapsibleState =
-    params.expanded !== undefined
-      ? params.expanded
+    params.expanded === undefined
+      ? params.collapsibleState
+      : params.expanded
         ? TreeItemCollapsibleState.Expanded
-        : TreeItemCollapsibleState.Collapsed
-      : params.collapsibleState;
+        : TreeItemCollapsibleState.Collapsed;
   return treeItem;
 }
 
@@ -280,7 +281,7 @@ export class RadioBoxGroup<T extends TreeNode> {
     assert(node.onChecked === undefined, "Should not define onChecked callback on RadioBoxNode");
     assert(node.getChecked === undefined, "Should not define getChecked callback on RadioBoxNode");
 
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    // eslint-disable-next-line @typescript-eslint/no-this-alias, unicorn/no-this-assignment -- the inner functions also need their own `this`
     const group = this;
     node.getChecked = function (this: T) {
       return group.checked == this;
@@ -457,11 +458,10 @@ export class Tree<T extends TreeNode = TreeNode>
         }
         this.isIdle = true;
         // a fired data change makes the tree busy, and the reveal waits for its refresh
-        if (!this.firePendingDataChanges() && this.pendingReveal) {
-          const { node, options } = this.pendingReveal;
-          this.pendingReveal = undefined;
-          reportAsyncErrors(this.treeView.reveal(node, options));
-        }
+        if (this.firePendingDataChanges() || !this.pendingReveal) return;
+        const { node, options } = this.pendingReveal;
+        this.pendingReveal = undefined;
+        reportAsyncErrors(this.treeView.reveal(node, options));
       }, IDLE_TIMEOUT_MS);
   }
 
@@ -875,7 +875,7 @@ export class Tree<T extends TreeNode = TreeNode>
   private findNodeByUri(uri: Uri) {
     return this.findFirstNode((node) => {
       const resourceUri = this.getMetadata(node).treeItem?.resourceUri;
-      return resourceUri ? URI.equals(uri, resourceUri) : false;
+      return !!resourceUri && URI.equals(uri, resourceUri);
     });
   }
 
@@ -1086,7 +1086,7 @@ export class Tree<T extends TreeNode = TreeNode>
         ? metadata.children
         : undefined;
       this.traceCall(node, "getChildren", metadata.treeItem, cached !== undefined /* cached */);
-      if (cached) return Promise.resolve(cached);
+      if (cached) return cached;
     }
 
     try {
@@ -1191,8 +1191,7 @@ export class Tree<T extends TreeNode = TreeNode>
     reportErrorsNoRethrow(() => {
       assert(sources.length === 1, "Multi-select not supported");
       const node = sources[0];
-      if (!node.onDrag) return;
-      if (!node.onDrag()) return;
+      if (!node.onDrag?.()) return;
       const md = this.getMetadata(node);
       assertNotNull(md.treeItem);
       assertNotNull(md.treeItem.resourceUri, "Dragged node has no resourceUri");

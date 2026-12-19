@@ -285,5 +285,5 @@ export function Flags<T extends string>(flags: FlagsMap<T>) {
     .filter((key) => flags[key as T])
     .join(",");
   // context must be non-empty string, otherwise comment thread does not refresh
-  return val != "" ? val : " ";
+  return val == "" ? " " : val;
 }

@@ -90,11 +90,10 @@ export class PersistentObject<T> {
 
   async delete(key: string) {
     const obj = this.object();
-    if (obj) {
-      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
-      delete obj[key];
-      await this.memento().update(this.key, obj);
-    }
+    if (!obj) return;
+    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+    delete obj[key];
+    await this.memento().update(this.key, obj);
   }
 
   private object() {

@@ -442,7 +442,7 @@ export function generatePackageJson(): ExtensionPackageJson.Contributes {
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
         if (!item) continue;
 
-        if (!(menu in menus)) menus[menu] = [];
+        if (!Object.hasOwn(menus, menu)) menus[menu] = [];
         menus[menu].push({
           command: command.name,
           ...item,
@@ -556,9 +556,6 @@ function assertViewId(metadata: ViewMetadata) {
 }
 
 function assertDecorator(expectedName: string, decoratorName: string | undefined) {
-  if (decoratorName !== expectedName) {
-    throw new Error();
-  }
   assert(
     decoratorName === expectedName,
     `Expected decorator ${expectedName}, got ${decoratorName}`,
@@ -586,7 +583,7 @@ function wrapStaticMethod(method: Function, constructor: Function) {
 }
 
 function wrapInstanceMethod(method: Function) {
-  assert(method.length == 0, "Instance method must have no arguments");
+  assert(method.length === 0, "Instance method must have no arguments");
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return
   return (item: any) => method.call(item);
 }
@@ -610,12 +607,12 @@ function addCommand<M>(metadata: M, decoratorName: string, staticMethod: boolean
     // target will be constructor for static methods and prototype for non-static
     if (staticMethod)
       assert(
-        target instanceof Function,
+        typeof target === "function",
         // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
         `${target.constructor.name}.${methodName} must be static`,
       );
     // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    else assert(!(target instanceof Function), `${target.name}.${methodName} must not be static`);
+    else assert(typeof target !== "function", `${target.name}.${methodName} must not be static`);
 
     const method = descriptor.value as Function & {
       [METADATA]?: typeof metadata;
@@ -633,7 +630,7 @@ function resolveAltCommand(alt: (Function & { [COMMAND]?: Command }) | undefined
   assertNotNull(command, `Command for ${alt.name} is not yet defined`);
   const name = command.name;
   assert(
-    !(command.menus?.[menu] !== undefined),
+    command.menus?.[menu] === undefined,
     `Alt command ${name} is already included in menu ${menu}`,
   );
   return name;
@@ -681,8 +678,8 @@ function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseComm
         | (Function & { [METADATA]?: CmdMd; [DECORATOR_NAME]?: string; [COMMAND]?: Command });
       if (!method) continue;
       const cmdMetadata = method[METADATA];
-      const decoratorName = method[DECORATOR_NAME];
       if (!cmdMetadata) continue;
+      const decoratorName = method[DECORATOR_NAME];
 
       assert(typeof method === "function", "Not a method");
 
@@ -809,11 +806,7 @@ function makeGlobalCommand({
             : ({
                 group: addGroupOrder(
                   item.group ??
-                    (metadata.icon
-                      ? menu === Menu.EDITOR_TITLE
-                        ? Group.NAVIGATION
-                        : undefined
-                      : undefined),
+                    (metadata.icon && menu === Menu.EDITOR_TITLE ? Group.NAVIGATION : undefined),
                   counter,
                 ),
                 when: When.combine(metadata.when, item.when),

@@ -78,7 +78,7 @@ export async function configureLogging(name: string) {
           error: { colorizeLevel: AnsiColor.red },
         },
         date: { showMilliseconds: true },
-        separator: "    ",
+        separator: " ".repeat(4),
       },
     },
   });
@@ -86,26 +86,25 @@ export async function configureLogging(name: string) {
   registerLogHandlers(consoleHandler, channelHandler);
 
   logFilePath = await getLogFilePath(name);
-  if (logFilePath) {
-    fileHandler = new LogHandler({
-      level: LogLevel.DEBUG,
-      appenders: [
-        new ConsoleAppender({
-          filehandle: await open(logFilePath, "w"),
-        }),
-      ],
-      formatter: {
-        format: {
-          separator: "   ",
-        },
-        template: LogFormat.FULL,
+  if (!logFilePath) return;
+  fileHandler = new LogHandler({
+    level: LogLevel.DEBUG,
+    appenders: [
+      new ConsoleAppender({
+        filehandle: await open(logFilePath, "w"),
+      }),
+    ],
+    formatter: {
+      format: {
+        separator: " ".repeat(3),
       },
-    });
+      template: LogFormat.FULL,
+    },
+  });
 
-    registerLogHandlers(fileHandler);
+  registerLogHandlers(fileHandler);
 
-    logger.info("Logging to " + logFilePath);
-  }
+  logger.info("Logging to " + logFilePath);
 }
 
 export function defineCommonLoggingCommands(
@@ -170,10 +169,9 @@ async function promptForLevel(handler: LogHandler, name: string) {
   );
   if (handler.level) qp.activeItem = handler.level;
   const level = await qp.select();
-  if (level !== undefined) {
-    handler.level = level;
-    logger.info(`Set ${name} log level to ${LogLevels.toString(level)}`);
-  }
+  if (level === undefined) return;
+  handler.level = level;
+  logger.info(`Set ${name} log level to ${LogLevels.toString(level)}`);
 }
 
 /**

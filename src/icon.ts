@@ -126,22 +126,21 @@ export const NerdFont = {
    * - Find icon in https://www.nerdfonts.com/cheat-sheet
    * - Copy UTF code by clicking on UTF
    */
-  FA_SEND_O: new FontIcon("fa-send-o", "\uf1d9"),
-  MD_PUBLISH: new FontIcon("md-email-send-outline", "\udb81\udea7"),
+  FA_SEND_O: new FontIcon("fa-send-o", "\u{F1D9}"),
+  MD_PUBLISH: new FontIcon("md-email-send-outline", "\u{F06A7}"),
 } as const;
 
-type IconsContributionPoint = Record<
-  string,
-  {
-    description: string;
-    default: {
-      fontPath: string;
-      fontCharacter: string;
-    };
-  }
->;
-
 export function generateFontIconsContribution(fontPath: string, icons: Record<string, FontIcon>) {
+  type IconsContributionPoint = Record<
+    string,
+    {
+      description: string;
+      default: {
+        fontPath: string;
+        fontCharacter: string;
+      };
+    }
+  >;
   const result: IconsContributionPoint = {};
   for (const icon of Object.values(icons)) {
     result[icon.name] = {

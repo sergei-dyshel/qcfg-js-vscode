@@ -247,13 +247,6 @@ function generatePropertyManifest(
 type ValueTypeOrDefault<V extends zod.ZodTypeAny> =
   V extends zod.ZodDefault<zod.ZodTypeAny> ? zod.infer<V> : zod.infer<V> | undefined;
 
-type WhenType<S extends zod.ZodTypeAny> =
-  S extends zod.ZodDefault<infer D>
-    ? WhenType<D>
-    : S extends zod.ZodBoolean
-      ? When.BooleanContext
-      : never;
-
 export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   constructor(
     public key: string,
@@ -288,6 +281,12 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
    */
   // IMPROVE: looks like it can be used for other settings too
   get when() {
+    type WhenType<S extends zod.ZodTypeAny> =
+      S extends zod.ZodDefault<infer D>
+        ? WhenType<D>
+        : S extends zod.ZodBoolean
+          ? When.BooleanContext
+          : never;
     return PropertyObject.when(this.spec.schema, this.key) as WhenType<S>;
   }
 

@@ -180,7 +180,7 @@ export class ExtensionUpdateChecker implements DisposableLike {
 
   dispose() {
     if (this.timeout) clearTimeout(this.timeout);
-    this.watchers.forEach((w) => w.dispose());
+    for (const w of this.watchers) w.dispose();
   }
 }
 
@@ -188,7 +188,7 @@ async function parseExtensionDir(path: string) {
   const packageJsonPath = join(path, "package.json");
   if (!(await exists(packageJsonPath))) return undefined;
   const packageJson = JSON.parse(
-    await readFile(packageJsonPath, { encoding: "utf-8" }),
+    await readFile(packageJsonPath, { encoding: "utf8" }),
   ) as ExtensionManifest;
   const publisher = packageJson.publisher;
   const time = (await stat(packageJsonPath)).mtime;
