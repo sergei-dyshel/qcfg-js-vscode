@@ -92,9 +92,7 @@ export class ReadOnlyFileSystemProvider<S extends Flat.Schema>
     _options: { readonly recursive: boolean; readonly excludes: readonly string[] },
   ): vscode.Disposable {
     // return empty watcher, as commit file contents can't change
-    return {
-      dispose: () => {},
-    };
+    return new vscode.Disposable(() => {});
   }
 
   readDirectory(

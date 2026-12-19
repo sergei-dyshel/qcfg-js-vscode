@@ -204,7 +204,9 @@ export class StaticCheckBoxTreeNode extends StaticTreeNode {
  * Create a tree item from its fields, which include a label or a resource URI.
  */
 export function newTreeItem(
-  params: (WithRequired<TreeItem, "label"> | WithRequired<TreeItem, "resourceUri">) & {
+  params: (
+    WithRequired<Partial<TreeItem>, "label"> | WithRequired<Partial<TreeItem>, "resourceUri">
+  ) & {
     /** Shortcut for setting {@link TreeItem.collapsibleState} */
     expanded?: boolean;
   },
