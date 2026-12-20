@@ -83,11 +83,23 @@ export async function selectModal<T>(
   return selectImpl(askModal, severity, message, items);
 }
 
-export async function confirmWithConfig(
+/**
+ * Ask a yes/no question whose answer the user can make permanent in `property`.
+ *
+ * The "Always" and "Never" answers store themselves in `property` and the question is not asked
+ * again while it holds them. An answer from `extraAnswers` is returned as given.
+ */
+export async function confirmWithConfig<E extends string = never>(
   message: string,
   property: Config.PropertyObject<typeof Config.confirmSchema>,
-  modal = false,
-): Promise<boolean> {
+  options?: {
+    /** Show the message as a modal dialog. */
+    modal?: boolean;
+
+    /** Answers offered before "Yes" and returned as given when chosen. */
+    extraAnswers?: readonly E[];
+  },
+): Promise<boolean | E> {
   switch (property.get()) {
     case "always":
       return true;
@@ -96,11 +108,11 @@ export async function confirmWithConfig(
     case "ask": /* fallthrough */
   }
 
-  const answers = ["Yes", "No", "Always", "Never"] as const;
+  const answers = [...(options?.extraAnswers ?? []), "Yes", "No", "Always", "Never"] as const;
   // XXX: if only ERROR guarantees message will not disappear on timeout
   // consider removing option of severity
   // see: https://github.com/microsoft/vscode/issues/90452
-  const answer = modal
+  const answer = options?.modal
     ? await askModal("info", message, ...answers)
     : await ask("error", message, ...answers);
   switch (answer) {
@@ -116,6 +128,8 @@ export async function confirmWithConfig(
     case "Never":
       await property.update("never", true /* global */);
       return false;
+    default:
+      return answer;
   }
 }
 
