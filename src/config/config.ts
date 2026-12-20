@@ -260,7 +260,7 @@ export class PropertyObject<S extends zod.ZodTypeAny = zod.ZodTypeAny> {
   /** Retrieve value (see {@link WorkspaceConfiguration.get}) */
   get(scope?: ConfigurationScope) {
     return this.spec.schema.parse(
-      workspace.getConfiguration().get(this.key, scope),
+      workspace.getConfiguration(undefined /* section */, scope).get(this.key),
     ) as ValueTypeOrDefault<S>;
   }
 

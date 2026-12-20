@@ -52,6 +52,13 @@ export class PersistentState<T> implements PersistentStorage<T> {
     private readonly scope: PersistentScope,
   ) {}
 
+  /**
+   * Read the stored value, or the default value when none is stored.
+   *
+   * NOTE: the memento returns its cached value itself, and the default value is shared too, so an
+   * object or array that `get` returns must be copied before it is changed. A change made in place
+   * shows in every later `get` of the window without being stored.
+   */
   get(): T {
     return this.memento().get<T>(this.key, this.defaultValue);
   }

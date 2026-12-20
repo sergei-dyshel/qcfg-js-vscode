@@ -14,7 +14,8 @@ export namespace ProposedApi {
   /**
    * Allowlist given extension by modifying argv.json
    *
-   * @returns True if extension was not allowlisted before.
+   * @returns True if extension was not allowlisted before, `undefined` if editing argv.json failed,
+   *   which leaves its editor open.
    */
   export async function allowlistExtension(extensionId: string) {
     await vscode.commands.executeCommand("workbench.action.configureRuntimeArguments");
@@ -36,8 +37,11 @@ export namespace ProposedApi {
       formattingOptions: { insertSpaces: true, tabSize: 2 },
     });
     const newText = jsoncParser.applyEdits(text, edit);
-    await editor.edit((builder) => builder.replace(documentRange(document), newText));
-    await document.save();
+    if (
+      !(await editor.edit((builder) => builder.replace(documentRange(document), newText))) ||
+      !(await document.save())
+    )
+      return undefined;
     await BuiltinCommand.closeActiveEditor();
     return true;
   }
@@ -63,6 +67,14 @@ export namespace ProposedApi {
         )
           return;
         const allowlisted = await allowlistExtension(ExtensionContext.get().extension.id);
+        if (allowlisted === undefined) {
+          await Message.showModal(
+            "error",
+            "Editing the runtime arguments file failed.",
+            `Add "${ExtensionContext.get().extension.id}" to its "enable-proposed-api" list by hand.`,
+          );
+          return;
+        }
         if (!allowlisted) {
           await Message.showModal(
             "error",
