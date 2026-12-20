@@ -104,6 +104,9 @@ export async function configureLogging(name: string) {
   logger.info("Logging to " + logFilePath);
 }
 
+/**
+ * Define the common logging commands of an extension, such as showing the log panel.
+ */
 export function defineCommonLoggingCommands(
   metadata: Commands.BaseRequiredCommandMetadata,
   options?: {

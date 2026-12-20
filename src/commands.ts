@@ -636,6 +636,9 @@ function resolveAltCommand(alt: (Function & { [COMMAND]?: Command }) | undefined
   return name;
 }
 
+/**
+ * Create a class decorator that defines a command, built by `makeFn`, for each decorated method.
+ */
 function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseCommandMetadata>(
   classMetadata: ClsMd | undefined,
   staticMethod: boolean,
@@ -717,6 +720,9 @@ function makeCommands<ClsMd extends BaseMetadata, CmdMd extends ClsMd & BaseComm
   };
 }
 
+/**
+ * Build the command for a {@link ViewItemCommand}-decorated method of a tree view item class.
+ */
 function makeViewItemCommand({
   metadata,
   className,
@@ -752,6 +758,9 @@ function makeViewItemCommand({
   };
 }
 
+/**
+ * Build the command for a {@link CommentCommand}-decorated method of a comment class.
+ */
 function makeCommentCommand({
   metadata,
   method,
@@ -786,6 +795,9 @@ function makeCommentCommand({
   };
 }
 
+/**
+ * Build the command for a {@link GlobalCommand}-decorated static method.
+ */
 function makeGlobalCommand({
   metadata,
   constructor,
@@ -820,6 +832,9 @@ function makeGlobalCommand({
   };
 }
 
+/**
+ * Build the command for a {@link ViewCommand}-decorated static method of a view class.
+ */
 function makeViewCommand({
   constructor,
   metadata,
@@ -852,6 +867,9 @@ function makeViewCommand({
   };
 }
 
+/**
+ * Build the command for a {@link CommentThreadCommand}-decorated method of a comment thread class.
+ */
 function makeCommentThreadCommand({
   metadata,
   methodName,

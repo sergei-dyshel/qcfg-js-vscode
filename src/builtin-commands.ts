@@ -146,6 +146,9 @@ export interface MultiDiffEditorOptions {
   reveal?: MultiDiffEditorRevealOptions;
 }
 
+/**
+ * Open a multi-diff editor with the given title and options, then select the range to reveal.
+ */
 export async function openMultiDiffEditor(
   title: string,
   options: MultiDiffEditorOptions,

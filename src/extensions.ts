@@ -138,6 +138,9 @@ export class ExtensionUpdateChecker implements DisposableLike {
     );
   }
 
+  /**
+   * Check whether a new version of the extension was installed and, if so, propose a restart.
+   */
   private async check(notifyWhenUnchanged = false) {
     if (this.checkRunning) return;
     this.checkRunning = true;

@@ -12,6 +12,9 @@ import { ExtensionContext } from "./extension-context";
 import { Commands } from "./namespaces/commands";
 import { openPathExternal, type OpenPathExternalConfig } from "./open-external";
 
+/**
+ * Define the common debug commands of an extension, such as toggling error messages.
+ */
 export function defineCommonDebugCommands(
   metadata: BaseRequiredCommandMetadata,
   options?: {

@@ -23,6 +23,9 @@ export class Progress {
 
   constructor(private readonly title: string) {}
 
+  /**
+   * Run the function as one of the pending operations the progress notification reports.
+   */
   async with<T>(label: string, func: () => Promise<T>): Promise<T> {
     const id = Math.random();
     this.pending.set(id, label);

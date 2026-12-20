@@ -29,6 +29,9 @@ interface ReportErrorsParams {
   prefix?: string;
 }
 
+/**
+ * Log the error and, depending on how critical it is, show it to the user.
+ */
 export function handleError(
   err: unknown,
   options?: {
