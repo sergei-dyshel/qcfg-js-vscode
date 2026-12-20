@@ -7,6 +7,7 @@ import {
   type BaseLogFormatOptions,
   type BaseLogFormatterOptions,
   ConsoleAppender,
+  FileLogHandler,
   LogFormat,
   LogFormatter,
   LogHandler,
@@ -20,7 +21,7 @@ import {
   type SerializeOptions,
 } from "@sergei-dyshel/node/logging";
 import { assertNotNull } from "@sergei-dyshel/typescript/error";
-import { mkdir, open } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type LogOutputChannel, window } from "vscode";
 import { ExtensionContext } from "./extension-context";
@@ -87,13 +88,9 @@ export async function configureLogging(name: string) {
 
   logFilePath = await getLogFilePath(name);
   if (!logFilePath) return;
-  fileHandler = new LogHandler({
+  fileHandler = await FileLogHandler.create(logFilePath, {
     level: LogLevel.DEBUG,
-    appenders: [
-      new ConsoleAppender({
-        filehandle: await open(logFilePath, "w"),
-      }),
-    ],
+    truncate: true,
     formatter: {
       format: {
         separator: " ".repeat(3),
