@@ -1092,6 +1092,9 @@ export class Tree<T extends TreeNode = TreeNode>
         const resourceId = URI.appendPath(parentUri, ...pathSegments);
         treeItem.resourceUri = resourceId;
       }
+    } else if (treeItem.resourceUri !== ownUri) {
+      // a reused tree item still holds the URI composed from the segments of a previous fetch
+      treeItem.resourceUri = ownUri;
     }
     return ownUri;
   }
