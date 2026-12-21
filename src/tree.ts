@@ -970,53 +970,17 @@ export class Tree<T extends TreeNode = TreeNode>
         treeItem.checkboxState = (await node.getChecked())
           ? TreeItemCheckboxState.Checked
           : TreeItemCheckboxState.Unchecked;
-      // if available, copy static property viewItemId from node class so that
-      // commands defined with decorator would work (the "when" clause)
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
-      const viewItemMetadata = Commands.getMetadata(
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-        (node as any)?.constructor,
-      ) as Commands.ViewItemMetadata | undefined;
-      const viewItemId = viewItemMetadata?.viewItemId;
-      if (viewItemId) {
-        // the same value is allowed, e.g. set by a base class for its subclasses without a decorator
-        assert(
-          treeItem.contextValue === undefined || treeItem.contextValue === viewItemId,
-          "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
-          treeItem,
-        );
-        treeItem.contextValue = viewItemId;
-      }
+      Tree.applyViewItemId(node, treeItem);
 
       const parentTreeItem = metadata.parent ? await this.getTreeItem(metadata.parent) : undefined;
       const pathSegments = normalizeArray(node.getUriPathSegments?.());
-      /**
-       * A node can return the same tree item on every call (e.g. a `StaticTreeNode`), and the
-       * previous fetch then left the composed URI on it. Compose from the URI the node set itself.
-       */
-      const ownUri =
-        treeItem === metadata.treeItem ? metadata.ownResourceUri : treeItem.resourceUri;
-      if (pathSegments.length > 0) {
-        if (ownUri) {
-          treeItem.resourceUri = URI.appendPath(ownUri, ...pathSegments);
-        } else {
-          if (!metadata.parent) {
-            throw new AssertionError(
-              `Node only defines path segments but has no parent`,
-              metadata,
-              node,
-            );
-          }
-          const parentUri = parentTreeItem?.resourceUri;
-          if (!parentUri)
-            throw new LoggableError(
-              `Node only defines path segments but parent node does not provide resourceUri`,
-              { data: [node] },
-            );
-          const resourceId = URI.appendPath(parentUri, ...pathSegments);
-          treeItem.resourceUri = resourceId;
-        }
-      }
+      const ownUri = Tree.composeResourceUri(
+        treeItem,
+        metadata,
+        parentTreeItem,
+        pathSegments,
+        node,
+      );
 
       if (node.getDecorations)
         assertNotNull(
@@ -1069,6 +1033,67 @@ export class Tree<T extends TreeNode = TreeNode>
       handleError(err, { msgPrefix: "getTreeItem failed: " });
       return failedTreeItem(err);
     }
+  }
+
+  /**
+   * Set the {@link TreeItem.contextValue} to the view item ID of the node's class, when it has one.
+   */
+  private static applyViewItemId(node: TreeNode, treeItem: TreeItem) {
+    // if available, copy static property viewItemId from node class so that
+    // commands defined with decorator would work (the "when" clause)
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- narrowing BaseMetadata to ViewItemMetadata
+    const viewItemMetadata = Commands.getMetadata(
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      (node as any)?.constructor,
+    ) as Commands.ViewItemMetadata | undefined;
+    const viewItemId = viewItemMetadata?.viewItemId;
+    if (!viewItemId) return;
+    // the same value is allowed, e.g. set by a base class for its subclasses without a decorator
+    assert(
+      treeItem.contextValue === undefined || treeItem.contextValue === viewItemId,
+      "Can not override `contextValue` when `viewItemId` is defined by tree view item class",
+      treeItem,
+    );
+    treeItem.contextValue = viewItemId;
+  }
+
+  /**
+   * Compose the tree item's resource URI from the path segments and return the node's own URI.
+   */
+  private static composeResourceUri<T extends TreeNode>(
+    treeItem: TreeItem,
+    metadata: TreeNodeMetadata<T>,
+    parentTreeItem: TreeItem | undefined,
+    pathSegments: string[],
+    node: T,
+  ) {
+    /**
+     * A node can return the same tree item on every call (e.g. a `StaticTreeNode`), and the
+     * previous fetch then left the composed URI on it. Compose from the URI the node set itself.
+     */
+    const ownUri = treeItem === metadata.treeItem ? metadata.ownResourceUri : treeItem.resourceUri;
+    if (pathSegments.length > 0) {
+      if (ownUri) {
+        treeItem.resourceUri = URI.appendPath(ownUri, ...pathSegments);
+      } else {
+        if (!metadata.parent) {
+          throw new AssertionError(
+            `Node only defines path segments but has no parent`,
+            metadata,
+            node,
+          );
+        }
+        const parentUri = parentTreeItem?.resourceUri;
+        if (!parentUri)
+          throw new LoggableError(
+            `Node only defines path segments but parent node does not provide resourceUri`,
+            { data: [node] },
+          );
+        const resourceId = URI.appendPath(parentUri, ...pathSegments);
+        treeItem.resourceUri = resourceId;
+      }
+    }
+    return ownUri;
   }
 
   getChildren(node?: T): Promise<T[] | undefined> {
